@@ -90,7 +90,9 @@ function requireAuth(requiredRole = "CUSTOMER") {
 function redirectIfLoggedIn() {
     if (isLoggedIn()) {
         const user = getUser();
-        location.href = dashboardHref(user?.role);
+        const role = String(user?.role || "").toUpperCase();
+        // Khách hàng vào thẳng trang chủ mới; chủ nhà hàng vào bảng điều khiển.
+        location.href = role === "CUSTOMER" ? "customer/home.html" : dashboardHref(role);
     }
 }
 

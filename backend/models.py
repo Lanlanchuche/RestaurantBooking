@@ -14,6 +14,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -115,6 +116,13 @@ class Restaurant(Base):
     name = Column(String(150), nullable=False)
     address = Column(String(255), nullable=True) # Đã thêm address cho nhà hàng
     description = Column(Text, nullable=True)
+    # Toạ độ dùng cho ảnh Mapillary và thuật toán chỉ đường nội bộ.
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    # Ảnh thật cào từ Google Maps (ưu tiên hiển thị).
+    image_url = Column(String(500), nullable=True)
+    # Ảnh dự phòng khi ảnh thật không tải được.
+    fallback_image_url = Column(String(500), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     owner = relationship("User", back_populates="restaurant_profile")
@@ -123,6 +131,19 @@ class Restaurant(Base):
         "Branch",
         back_populates="restaurant",
         cascade="all, delete-orphan",
+    )
+
+    reviews = relationship(
+        "Review",
+        back_populates="restaurant",
+        cascade="all, delete-orphan",
+    )
+
+    photos = relationship(
+        "RestaurantPhoto",
+        back_populates="restaurant",
+        cascade="all, delete-orphan",
+        order_by="RestaurantPhoto.position",
     )
 
 
@@ -184,3 +205,58 @@ class Reservation(Base):
 
     customer = relationship("Customer", back_populates="reservations")
     branch = relationship("Branch", back_populates="reservations")
+
+
+class Review(Base):
+    """Đánh giá nhà hàng (nhập từ Foody.vn hoặc do khách đặt bàn gửi)."""
+
+    __tablename__ = "reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    restaurant_id = Column(
+        Integer,
+        ForeignKey("restaurants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    author_name = Column(String(120), nullable=False)
+    rating = Column(Float, nullable=False)
+    comment = Column(Text, nullable=False)
+    source = Column(String(20), nullable=False, default="foody")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    restaurant = relationship("Restaurant", back_populates="reviews")
+
+
+class RestaurantPhoto(Base):
+    """Ảnh thật của nhà hàng (cào từ Google Maps)."""
+
+    __tablename__ = "restaurant_photos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    restaurant_id = Column(
+        Integer,
+        ForeignKey("restaurants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    url = Column(String(1000), nullable=False)
+    position = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    restaurant = relationship("Restaurant", back_populates="photos")
+
+
+class Article(Base):
+    """Bài viết mục Tin tức & trải nghiệm (RSS VnExpress hoặc biên soạn)."""
+
+    __tablename__ = "articles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    category = Column(String(40), nullable=False, index=True)
+    title = Column(String(300), nullable=False)
+    summary = Column(Text, nullable=False)
+    content = Column(Text, nullable=False)
+    thumbnail_url = Column(String(1000), nullable=True)
+    source_url = Column(String(1000), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

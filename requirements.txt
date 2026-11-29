@@ -23,3 +23,9 @@ pytest>=8.0
 
 psycopg[binary]
 bcrypt==3.2.2
+
+# Ảnh Mapillary + crawl Foody
+httpx>=0.27
+beautifulsoup4>=4.12
+feedparser>=6.0
+playwright>=1.44

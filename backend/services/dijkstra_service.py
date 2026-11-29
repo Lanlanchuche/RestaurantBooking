@@ -12,11 +12,11 @@ import asyncio
 import logging
 import math
 import pickle
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
 import networkx as nx
-import osmnx as ox
 
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,8 @@ MAX_NEARBY_BRANCHES: int = 5
 OSM_GRAPH_RADIUS_METERS: int = 10_000
 ROAD_NETWORK_TYPE: str = "drive"
 CACHE_DIR: Path = Path("backend/cache/osm_graphs")
+_GRAPH_MEMORY_CACHE: dict[str, nx.MultiDiGraph] = {}
+_CACHE_FILE_RE = re.compile(r"^osm_(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)_(\d+)m\.pkl$")
 
 
 def _haversine(
@@ -67,6 +69,56 @@ def _haversine(
     return earth_radius_m * c
 
 
+def _find_covering_cached_graph(lat: float, lon: float) -> Path | None:
+    """Tìm file cache .pkl đã có bao phủ toạ độ (lat, lon) trong 85% bán kính."""
+    if not CACHE_DIR.exists():
+        return None
+    best_path: Path | None = None
+    best_dist = float("inf")
+    for path in CACHE_DIR.glob("osm_*_*_*m.pkl"):
+        m = _CACHE_FILE_RE.match(path.name)
+        if not m:
+            continue
+        c_lat, c_lon, c_radius = float(m.group(1)), float(m.group(2)), int(m.group(3))
+        dist_m = _haversine(lat, lon, c_lat, c_lon)
+        if dist_m <= c_radius * 0.85 and dist_m < best_dist:
+            best_dist = dist_m
+            best_path = path
+    return best_path
+
+
+def _load_pickle_graph(filepath: Path) -> nx.MultiDiGraph:
+    key = str(filepath.resolve())
+    cached = _GRAPH_MEMORY_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with open(filepath, "rb") as f:
+        graph = pickle.load(f)
+    _GRAPH_MEMORY_CACHE[key] = graph
+    return graph
+
+
+def nearest_graph_node(graph: nx.MultiDiGraph, lat: float, lon: float) -> int:
+    """Tìm node gần (lat, lon) nhất trên đồ thị không cần scikit-learn."""
+    cos_lat = math.cos(math.radians(lat))
+    best_node = None
+    best_dist2 = float("inf")
+    for node_id, data in graph.nodes(data=True):
+        ny = data.get("y")
+        nx_lon = data.get("x")
+        if ny is None or nx_lon is None:
+            continue
+        dy = float(ny) - lat
+        dx = (float(nx_lon) - lon) * cos_lat
+        d2 = dy * dy + dx * dx
+        if d2 < best_dist2:
+            best_dist2 = d2
+            best_node = node_id
+    if best_node is None:
+        raise nx.NodeNotFound("Đồ thị không có node toạ độ hợp lệ.")
+    return best_node
+
+
 def _load_graph(
     lat: float,
     lon: float,
@@ -74,32 +126,29 @@ def _load_graph(
 ) -> nx.MultiDiGraph:
     """
     Tải đồ thị mạng lưới đường bộ từ cache file .pkl hoặc tải trực tiếp qua OSMnx.
-
-    Args:
-        lat: Vĩ độ trung tâm.
-        lon: Kinh độ trung tâm.
-        radius_m: Bán kính tải mạng lưới đường bộ (mét).
-
-    Returns:
-        Đồ thị đường bộ dạng NetworkX MultiDiGraph.
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Đặt tên cache file theo tọa độ làm tròn (3 chữ số thập phân ~100m) và bán kính
     cache_filename = f"osm_{round(lat, 3)}_{round(lon, 3)}_{radius_m}m.pkl"
     cache_filepath = CACHE_DIR / cache_filename
 
-    # 1. Kiểm tra cache file .pkl (Chế độ Offline)
-    if cache_filepath.exists():
+    # 1. Kiểm tra cache khớp trực tiếp hoặc file cache bao phủ vùng (VD đồ thị Hà Nội 10km)
+    candidate_paths = [cache_filepath] if cache_filepath.exists() else []
+    covering = _find_covering_cached_graph(lat, lon)
+    if covering is not None and covering not in candidate_paths:
+        candidate_paths.append(covering)
+
+    for candidate in candidate_paths:
         try:
-            with open(cache_filepath, "rb") as f:
-                graph = pickle.load(f)
-            logger.info("Đã tải thành công OSMnx graph từ cache: %s", cache_filepath)
+            graph = _load_pickle_graph(candidate)
+            logger.info("Đã tải thành công OSMnx graph từ cache: %s", candidate)
             return graph
         except Exception as exc:
-            logger.warning("Không thể đọc cache file %s: %s. Tiến hành tải mới.", cache_filepath, exc)
+            logger.warning("Không thể đọc cache file %s: %s.", candidate, exc)
 
     # 2. Tải trực tiếp từ OSMnx nếu chưa có cache
+    import osmnx as ox
+
     logger.info("Đang tải mạng lưới đường bộ từ OpenStreetMap xung quanh (%s, %s)...", lat, lon)
     graph = ox.graph_from_point(
         (lat, lon),
@@ -108,10 +157,11 @@ def _load_graph(
         simplify=True,
     )
 
-    # 3. Lưu vào cache file .pkl
+    # 3. Lưu vào cache file .pkl + memory cache
     try:
         with open(cache_filepath, "wb") as f:
             pickle.dump(graph, f, protocol=pickle.HIGHEST_PROTOCOL)
+        _GRAPH_MEMORY_CACHE[str(cache_filepath.resolve())] = graph
         logger.info("Đã lưu OSMnx graph vào cache file: %s", cache_filepath)
     except Exception as exc:
         logger.warning("Không thể lưu cache file %s: %s", cache_filepath, exc)
@@ -204,10 +254,10 @@ async def find_nearest_branches(
         )
 
         # Lỗi tại đây nghĩa là graph không khả dụng -> fallback toàn bộ.
-        customer_node = ox.distance.nearest_nodes(
+        customer_node = nearest_graph_node(
             graph,
-            X=customer_lon,
-            Y=customer_lat,
+            customer_lat,
+            customer_lon,
         )
 
     except Exception as exc:
@@ -265,10 +315,10 @@ async def find_nearest_branches(
             continue
 
         try:
-            branch_node = ox.distance.nearest_nodes(
+            branch_node = nearest_graph_node(
                 graph,
-                X=b_lon,
-                Y=b_lat,
+                b_lat,
+                b_lon,
             )
 
             # Chạy thuật toán Dijkstra (ưu tiên đồ thị có hướng theo luật giao thông)

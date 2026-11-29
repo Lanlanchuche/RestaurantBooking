@@ -151,7 +151,7 @@ body {
     margin: 0;
     padding: 0;
     min-height: 100vh;
-    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    font-family: var(--font-body, "Segoe UI", sans-serif);
     background:
         radial-gradient(ellipse at top right, rgba(15, 23, 42, 0.06), transparent 42%),
         radial-gradient(ellipse at bottom left, rgba(100, 116, 139, 0.04), transparent 46%),
@@ -202,7 +202,7 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.2rem;
     font-weight: 700;
     color: var(--wine-deep);
@@ -320,7 +320,7 @@ body {
 
 .hero h1 {
     margin: 0 0 18px;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: clamp(2.4rem, 5vw, 4rem);
     font-weight: 800;
     line-height: 1.1;
@@ -466,7 +466,7 @@ body {
 }
 
 .image-badge strong {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.3rem;
     color: var(--accent-warm);
 }
@@ -515,7 +515,7 @@ body {
 
 .feature-card h3 {
     margin: 0 0 10px;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.15rem;
     color: var(--accent-warm-deep);
 }
@@ -600,7 +600,7 @@ body {
 
 .auth-card h1 {
     margin: 0 0 10px;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 2.2rem;
     color: var(--accent-warm-deep);
 }
@@ -970,7 +970,7 @@ body {
     border-radius: var(--radius-full);
     background: linear-gradient(135deg, var(--accent-warm), var(--accent-warm-deep));
     color: var(--tr-on-accent);
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -988,7 +988,7 @@ body {
 
 .dash-identity-text h1 {
     margin: 0;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: clamp(1.5rem, 2.6vw, 2rem);
     color: var(--ink);
     line-height: 1.2;
@@ -1296,7 +1296,7 @@ body {
 }
 
 .restaurant-hero-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 2.2rem;
     font-weight: 800;
     color: var(--ink);
@@ -1423,7 +1423,7 @@ body {
 }
 
 .stat-value {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 2.4rem;
     font-weight: 800;
     color: var(--accent-warm-deep);
@@ -1635,7 +1635,7 @@ body {
 }
 
 .res-created-ago {
-    font-family: "Source Sans 3", sans-serif;
+    font-family: var(--font-body, "Segoe UI", sans-serif);
     font-size: 0.72rem;
     color: var(--muted);
     font-weight: 500;
@@ -1872,7 +1872,7 @@ body {
 }
 
 .branch-map-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.2rem;
     font-weight: 700;
     color: var(--accent-warm-deep);
@@ -1919,7 +1919,7 @@ body {
 }
 
 .branch-item-name {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--accent-warm-deep);
@@ -1950,7 +1950,7 @@ body {
 }
 
 .branch-mini-val {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--accent-warm);
@@ -2068,7 +2068,7 @@ body {
 }
 
 .modal-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.4rem;
     font-weight: 700;
     color: var(--accent-warm-deep);
@@ -2400,7 +2400,7 @@ body {
 }
 
 .booking-hero-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: clamp(1.9rem, 3.4vw, 2.7rem);
     color: var(--ink);
     margin: 0 0 10px;
@@ -2524,7 +2524,7 @@ body {
     border-radius: var(--radius-full);
     background: var(--accent-warm);
     color: var(--tr-on-accent);
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-weight: 700;
     font-size: 1rem;
     display: grid;
@@ -2534,7 +2534,7 @@ body {
 }
 
 .booking-card-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.4rem;
     color: var(--accent-warm-deep);
     margin: 0;
@@ -2723,7 +2723,7 @@ body {
 }
 
 .branch-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.15rem;
     font-weight: 700;
     color: var(--ink);
@@ -2887,7 +2887,7 @@ body {
 
 .guest-info-text h4 {
     margin: 0 0 3px;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.2rem;
     color: var(--accent-warm-deep);
 }
@@ -2932,7 +2932,7 @@ body {
 }
 
 .counter-display {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.5rem;
     font-weight: 800;
     color: var(--ink);
@@ -3152,7 +3152,7 @@ body {
 }
 
 .summary-card-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.4rem;
     color: var(--accent-warm-deep);
     margin: 0 0 18px;
@@ -3259,14 +3259,14 @@ body {
 }
 
 .summary-total-label {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.2rem;
     color: var(--accent-warm-deep);
     font-weight: 700;
 }
 
 .summary-total-val {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.5rem;
     font-weight: 800;
     color: var(--accent-warm);
@@ -3387,7 +3387,7 @@ body {
 }
 
 .ticket-header-band h2 {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.7rem;
     margin: 0 0 5px;
     color: #fff;
@@ -3533,7 +3533,7 @@ body {
 }
 
 .history-stat-val {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.9rem;
     font-weight: 800;
     color: var(--accent-warm-deep);
@@ -3604,7 +3604,7 @@ body {
 }
 
 .res-branch-name {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.3rem;
     color: var(--accent-warm-deep);
     margin: 0 0 5px;
@@ -3764,7 +3764,7 @@ body {
 
 .top5-title {
     margin: 0;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.12rem;
     color: var(--accent-warm-deep);
     display: flex;
@@ -3857,7 +3857,7 @@ body {
 .map-pin-label {
     transform: rotate(45deg);
     color: var(--tr-on-accent);
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 0.88rem;
     font-weight: 700;
 }
@@ -3902,7 +3902,7 @@ body {
 }
 
 .popup-branch-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--accent-warm-deep);
@@ -4020,7 +4020,7 @@ body {
 }
 
 .top5-header-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.2rem;
     color: var(--accent-warm-deep);
     margin: 0;
@@ -4104,7 +4104,7 @@ body {
     border-radius: var(--radius-full);
     background: var(--accent-warm);
     color: #fff;
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 0.82rem;
     font-weight: 700;
     display: grid;
@@ -4127,7 +4127,7 @@ body {
 }
 
 .top5-card-name {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.02rem;
     font-weight: 700;
     color: var(--ink);
@@ -4279,7 +4279,7 @@ body {
 
 /* Leaflet Popup Content Styling */
 .booking-popup-card {
-    font-family: 'Source Sans 3', sans-serif;
+    font-family: var(--font-body, "Segoe UI", sans-serif);
     min-width: 220px;
     padding: 2px;
 }
@@ -4294,7 +4294,7 @@ body {
 }
 
 .booking-popup-title {
-    font-family: Fraunces, Georgia, serif;
+    font-family: var(--font-display, Georgia, serif);
     font-size: 1.1rem;
     color: var(--accent-warm-deep);
     margin: 0 0 3px;

@@ -212,7 +212,80 @@ class ReservationResponse(BaseModel):
 
 
 # ==========================================
-# 7. GENERIC SCHEMAS
+# 7. REVIEW & MEDIA SCHEMAS
+# ==========================================
+
+
+class ReviewCreate(BaseModel):
+    """Đánh giá mới do khách gửi từ giao diện web."""
+
+    author_name: Optional[str] = Field(None, max_length=120)
+    rating: float = Field(..., ge=1, le=5)
+    comment: str = Field(..., min_length=5, max_length=2000)
+
+
+class ReviewResponse(BaseModel):
+    """Một đánh giá của nhà hàng."""
+
+    id: int
+    restaurant_id: int
+    author_name: str
+    rating: float
+    comment: str
+    source: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReviewListResponse(BaseModel):
+    """Danh sách đánh giá kèm thống kê điểm."""
+
+    reviews: List[ReviewResponse]
+    average_rating: float
+    total_reviews: int
+    distribution: dict[str, int]
+    skip: int
+    limit: int
+
+
+class PhotoListResponse(BaseModel):
+    """Ảnh thật của nhà hàng (Google Maps) + ảnh dự phòng."""
+
+    restaurant_id: int
+    photos: List[str]
+    fallback_image_url: Optional[str] = None
+    source: str
+
+
+class RestaurantImageResponse(BaseModel):
+    """Thông tin ảnh của nhà hàng cho thẻ/carousel phía frontend."""
+
+    id: int
+    name: str
+    address: Optional[str] = None
+    image_url: Optional[str] = None
+    fallback_image_url: Optional[str] = None
+    photos: List[str] = []
+
+
+class ArticleResponse(BaseModel):
+    """Bài viết Tin tức & trải nghiệm."""
+
+    id: int
+    category: str
+    title: str
+    summary: str
+    content: str
+    thumbnail_url: Optional[str] = None
+    source_url: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ==========================================
+# 8. GENERIC SCHEMAS
 # ==========================================
 
 

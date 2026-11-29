@@ -16,7 +16,14 @@ logging.basicConfig(
 logging.getLogger("backend").setLevel(logging.INFO)
 
 from backend.database import engine, Base
-from backend.routers import auth_router, customer_router, restaurant_router, websocket_router
+from backend.routers import (
+    articles_router,
+    auth_router,
+    customer_router,
+    restaurant_router,
+    restaurants_router,
+    websocket_router,
+)
 from backend.services.email_service import email_service, log_email_status
 
 @asynccontextmanager
@@ -44,6 +51,8 @@ app.add_middleware(
 app.include_router(auth_router.router)
 app.include_router(customer_router.router)
 app.include_router(restaurant_router.router)
+app.include_router(restaurants_router.router)
+app.include_router(articles_router.router)
 app.include_router(websocket_router.router)
 
 @app.get("/")

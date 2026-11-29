@@ -68,6 +68,18 @@ function formatTimeAgo(isoString) {
 }
 
 /**
+ * Format thời gian đón khách: "19:00 · 02/12/2026" (bỏ phần giây cho gọn).
+ */
+function fmtReservationTime(value) {
+    if (!value) return "Chưa xếp giờ";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Chưa xếp giờ";
+    const time = date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    const day = date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+    return `${time} · ${day}`;
+}
+
+/**
  * Trả về badge HTML theo trạng thái chuẩn
  */
 function fmtStatusBadge(status) {
@@ -332,7 +344,7 @@ function buildReservationRow(r) {
                 <div class="res-table-badge">Bàn số ${escHtml(r.table_number || "Tự động")}</div>
             </td>
             <td>
-                <div class="res-time-main">${escHtml(r.reservation_time ? new Date(r.reservation_time).toLocaleString("vi-VN") : "Chưa xếp giờ")}</div>
+                <div class="res-time-main">${escHtml(fmtReservationTime(r.reservation_time))}</div>
             </td>
             <td>
                 <span class="res-guests-badge">👥 ${escHtml(r.guest_count || 1)} khách</span>
@@ -563,9 +575,7 @@ function openConfirmModal(res) {
     const modal = document.getElementById("modal-confirm");
     document.getElementById("confirm-modal-code").textContent = "#" + res.id;
     document.getElementById("confirm-modal-cust").textContent = res.customer_name || "Khách hàng";
-    document.getElementById("confirm-modal-time").textContent = res.reservation_time
-        ? new Date(res.reservation_time).toLocaleString("vi-VN")
-        : "Chưa xếp giờ";
+    document.getElementById("confirm-modal-time").textContent = fmtReservationTime(res.reservation_time);
     document.getElementById("confirm-modal-guests").textContent = `${res.guest_count || 2} khách`;
     document.getElementById("confirm-assign-table").value = res.table_number || "";
 
@@ -597,9 +607,7 @@ function openDetailModal(res) {
     document.getElementById("detail-cust-contact").textContent = `${res.customer_phone || "Không có SĐT"} • ${res.customer_email || "Không có email"}`;
     document.getElementById("detail-branch-name").textContent = res.branch_name || (res.branch && res.branch.name) || "Chi nhánh chính";
     document.getElementById("detail-table-no").textContent = `Bàn số ${res.table_number || "Tự động"}`;
-    document.getElementById("detail-res-time").textContent = res.reservation_time
-        ? new Date(res.reservation_time).toLocaleString("vi-VN")
-        : "Chưa xếp giờ";
+    document.getElementById("detail-res-time").textContent = fmtReservationTime(res.reservation_time);
     document.getElementById("detail-guest-count").textContent = `${res.guest_count || 1} khách`;
 
     // Món ăn đặt trước

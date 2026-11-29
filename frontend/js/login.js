@@ -112,7 +112,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 showToast("Đăng nhập thành công!", "success");
             }
 
-            const destination = redirectUrl || dashboardHref(user?.role);
+            const isCustomer = String(user?.role || "").toUpperCase() === "CUSTOMER";
+            const destination = redirectUrl || (isCustomer ? "customer/home.html" : dashboardHref(user?.role));
             setTimeout(() => {
                 location.href = destination;
             }, 300);

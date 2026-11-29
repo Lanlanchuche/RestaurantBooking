@@ -4,78 +4,160 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Restaurant Booking</title>
+    <title>Restaurant Booking — Đặt bàn nhà hàng tại Hà Nội</title>
+    <meta name="description" content="Đặt bàn nhà hàng trực tuyến: tìm chi nhánh gần nhất trên bản đồ, chọn khung giờ và nhận xác nhận nhanh chóng.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Playwrite+VN:wght@400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/modern.css">
 </head>
 
 <body>
 
     <div class="page">
         <header class="header">
-            <div class="logo">
-                <span class="logo-mark" aria-hidden="true">🍽</span>
+            <a class="logo" href="index.html" id="site-logo">
+                <span class="logo-mark" aria-hidden="true">
+                    <img src="assets/logo-mark.png" alt="">
+                </span>
                 <span>Restaurant Booking</span>
-            </div>
-            <nav class="nav-menu">
-                <a href="login.html">Đăng nhập</a>
-                <a href="register.html" class="btn-register">Đăng ký</a>
-            </nav>
+            </a>
             <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">🌙</button>
         </header>
 
         <main class="main-container">
             <section class="hero">
+                <div class="hero-orbs" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
                 <div class="hero-content">
                     <p class="hero-eyebrow">Đặt chỗ trong vài phút</p>
-                    <h1>Đặt bàn nhà hàng<br>nhanh chóng &amp; tinh tế</h1>
+                    <h1>Đặt bàn nhà hàng <span class="hero-highlight">nhanh chóng &amp;</span>
+                        <span class="hero-handwrite">tinh tế</span></h1>
+                    <p class="hero-lead">
+                        Tìm chi nhánh gần bạn nhất trên bản đồ, chọn khung giờ phù hợp và nhận xác nhận
+                        từ nhà hàng theo thời gian thực — tất cả trong một trải nghiệm liền mạch.
+                    </p>
+                    <div class="hero-actions">
+                        <a href="register.html" class="btn-primary">Đặt bàn ngay</a>
+                        <a href="customer/home.html" class="btn-ghost">Khám phá nhà hàng</a>
+                    </div>
+                    <div class="hero-stats">
+                        <div class="hero-stat">
+                            <strong data-count="30" data-suffix="+">0</strong>
+                            <span>Chi nhánh tại Hà Nội</span>
+                        </div>
+                        <div class="hero-stat">
+                            <strong data-count="4.8" data-decimals="1" data-suffix="★">0</strong>
+                            <span>Điểm hài lòng trung bình</span>
+                        </div>
+                        <div class="hero-stat">
+                            <strong>24/7</strong>
+                            <span>Xác nhận trực tuyến</span>
+                        </div>
+                    </div>
                 </div>
             </section>
 
             <section class="hero-image" aria-label="Không gian nhà hàng">
                 <div class="image-frame">
                     <div class="image-box">
-                        <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80"
+                        <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
                             alt="Không gian nhà hàng sang trọng">
                     </div>
-
+                    <div class="image-badge">
+                        <strong>4.9/5</strong>
+                        <span>Khách hàng hài lòng</span>
+                    </div>
                 </div>
             </section>
         </main>
 
-        <section id="features" class="features-section">
-            <article class="feature-card">
-                <div class="feature-icon" aria-hidden="true">🔍</div>
-                <div class="feature-content">
-                    <h3>Tìm kiếm nhà hàng</h3>
-                    <p>Dễ dàng tìm nhà hàng phù hợp với khẩu vị, ngân sách và vị trí của bạn.</p>
-                </div>
-            </article>
+        <div class="ticker" aria-label="Điểm nổi bật">
+            <div class="ticker-track">
+                <span class="ticker-item"><strong>30+</strong> chi nhánh tại Hà Nội</span>
+                <span class="ticker-item"><strong>✓</strong> Xác nhận đặt bàn tức thì</span>
+                <span class="ticker-item"><strong>★ 4.8</strong> điểm hài lòng</span>
+                <span class="ticker-item"><strong>0đ</strong> phí đặt bàn</span>
+                <span class="ticker-item"><strong>24/7</strong> hỗ trợ trực tuyến</span>
+                <span class="ticker-item"><strong>30+</strong> chi nhánh tại Hà Nội</span>
+                <span class="ticker-item"><strong>✓</strong> Xác nhận đặt bàn tức thì</span>
+                <span class="ticker-item"><strong>★ 4.8</strong> điểm hài lòng</span>
+                <span class="ticker-item"><strong>0đ</strong> phí đặt bàn</span>
+                <span class="ticker-item"><strong>24/7</strong> hỗ trợ trực tuyến</span>
+            </div>
+        </div>
 
-            <article class="feature-card">
-                <div class="feature-icon" aria-hidden="true">📅</div>
-                <div class="feature-content">
+        <section id="features" class="features-section" aria-label="Tính năng nổi bật">
+            <a class="feature-card" href="customer/book.html" data-reveal>
+                <span class="feature-icon" aria-hidden="true">🔎</span>
+                <span class="feature-content">
+                    <h3>Tìm kiếm &amp; Lọc nhà hàng</h3>
+                    <p>Hệ thống cho phép người dùng tra cứu và phân loại nhà hàng linh hoạt dựa trên vị trí
+                        địa lý, phong cách ẩm thực, khoảng giá và điểm đánh giá từ cộng đồng.</p>
+                </span>
+                <span class="feature-cta">Đặt bàn ngay <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="feature-card" href="customer/book.html" data-reveal style="--reveal-delay:120ms">
+                <span class="feature-icon" aria-hidden="true">📅</span>
+                <span class="feature-content">
                     <h3>Đặt bàn trực tuyến</h3>
-                    <p>Chọn ngày, giờ và số khách — xác nhận chỗ ngồi ngay lập tức.</p>
-                </div>
-            </article>
+                    <p>Hỗ trợ kiểm tra tình trạng bàn trống theo thời gian thực, cho phép người dùng chọn khung
+                        giờ, số lượng khách và nhận xác nhận đặt chỗ tự động.</p>
+                </span>
+                <span class="feature-cta">Đặt bàn ngay <span aria-hidden="true">→</span></span>
+            </a>
 
-            <article class="feature-card">
-                <div class="feature-icon" aria-hidden="true">📍</div>
-                <div class="feature-content">
-                    <h3>Tìm đường đến nhà hàng</h3>
-                    <p>Gợi ý lộ trình thuận tiện để bạn đến đúng giờ, không lo lạc đường.</p>
-                </div>
-            </article>
+            <a class="feature-card" href="customer/book.html" data-reveal style="--reveal-delay:240ms">
+                <span class="feature-icon" aria-hidden="true">🧭</span>
+                <span class="feature-content">
+                    <h3>Định vị &amp; Chỉ đường</h3>
+                    <p>Tích hợp bản đồ số và tọa độ GPS giúp hiển thị trực quan vị trí quán ăn, hỗ trợ dẫn
+                        đường chính xác và ước tính thời gian di chuyển.</p>
+                </span>
+                <span class="feature-cta">Đặt bàn ngay <span aria-hidden="true">→</span></span>
+            </a>
         </section>
     </div>
 
+    <!-- Dock nổi cho khách chưa đăng nhập -->
+    <nav class="landing-dock" aria-label="Điều hướng trang giới thiệu">
+        <a href="#features" class="landing-dock-btn">
+            <span class="dock-icon" aria-hidden="true">✨</span>
+            <span class="dock-label">Tính năng</span>
+        </a>
+        <a href="customer/home.html" class="landing-dock-btn">
+            <span class="dock-icon" aria-hidden="true">🍽️</span>
+            <span class="dock-label">Nhà hàng</span>
+        </a>
+        <a href="login.html" class="landing-dock-btn">
+            <span class="dock-icon" aria-hidden="true">🔑</span>
+            <span class="dock-label">Đăng nhập</span>
+        </a>
+        <a href="register.html" class="landing-dock-btn landing-dock-cta">
+            <span class="dock-icon" aria-hidden="true">🚀</span>
+            <span class="dock-label">Đăng ký</span>
+        </a>
+    </nav>
+
     <script src="js/index.js"></script>
+    <script src="js/motion.js"></script>
     <script src="js/theme.js"></script>
+    <script>
+        (function () {
+            try {
+                var token = localStorage.getItem("token");
+                var logo = document.getElementById("site-logo");
+                if (logo && token && token !== "local-demo-token") {
+                    logo.href = "customer/home.html";
+                }
+            } catch (e) {}
+        })();
+    </script>
 
 </body>
 

@@ -8,8 +8,9 @@
     <meta name="description" content="Quản lý và theo dõi lịch sử đặt bàn, trạng thái xác nhận và thực hiện hủy đặt chỗ theo quy tắc 24 giờ.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/modern.css">
 </head>
 
 <body class="app-body">
@@ -28,14 +29,21 @@
 
         <div class="dash-layout">
             <aside class="dash-sidebar" aria-label="Menu tài khoản">
-                <a href="dashboard.html" class="dash-nav-btn">
-                    Thông tin cá nhân
+                <a href="home.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">🏠</span>
+                    <span class="dock-label">Trang chủ</span>
                 </a>
                 <a href="book.html" class="dash-nav-btn">
-                    Đặt bàn
+                    <span class="dock-icon" aria-hidden="true">🍽️</span>
+                    <span class="dock-label">Đặt bàn</span>
                 </a>
                 <a href="history.html" class="dash-nav-btn active" aria-current="page">
-                    Lịch sử
+                    <span class="dock-icon" aria-hidden="true">🧾</span>
+                    <span class="dock-label">Lịch sử</span>
+                </a>
+                <a href="dashboard.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">👤</span>
+                    <span class="dock-label">Tài khoản</span>
                 </a>
             </aside>
 
@@ -54,11 +62,11 @@
                     <p class="history-stat-label">Tổng lượt đặt</p>
                 </div>
                 <div class="history-stat-card">
-                    <div id="stat-pending" class="history-stat-val" style="color:var(--orange-deep);">0</div>
+                    <div id="stat-pending" class="history-stat-val" style="color:var(--brand-accent);">0</div>
                     <p class="history-stat-label">Chờ xác nhận</p>
                 </div>
                 <div class="history-stat-card">
-                    <div id="stat-confirmed" class="history-stat-val" style="color:#2e7d32;">0</div>
+                    <div id="stat-confirmed" class="history-stat-val" style="color:var(--tr-success);">0</div>
                     <p class="history-stat-label">Đã xác nhận</p>
                 </div>
                 <div class="history-stat-card">

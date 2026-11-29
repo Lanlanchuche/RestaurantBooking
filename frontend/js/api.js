@@ -1,5 +1,5 @@
-const API_BASE = "https://restaurantbooking-flx9.onrender.com";
-const WS_BASE = "wss://restaurantbooking-flx9.onrender.com";
+const API_BASE = "http://127.0.0.1:8000";
+const WS_BASE = "ws://127.0.0.1:8000";
 
 // Toàn bộ endpoint của backend nằm dưới tiền tố /api.
 const API_PREFIX = "/api";

@@ -23,9 +23,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/modern.css">
 
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -51,14 +52,21 @@
         <div class="dash-layout">
             <!-- Sidebar: giống màn hình Thông tin cá nhân & Lịch sử -->
             <aside class="dash-sidebar" aria-label="Menu tài khoản">
-                <a href="dashboard.html" class="dash-nav-btn">
-                    Thông tin cá nhân
+                <a href="home.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">🏠</span>
+                    <span class="dock-label">Trang chủ</span>
                 </a>
                 <a href="book.html" class="dash-nav-btn active" aria-current="page">
-                    Đặt bàn
+                    <span class="dock-icon" aria-hidden="true">🍽️</span>
+                    <span class="dock-label">Đặt bàn</span>
                 </a>
                 <a href="history.html" class="dash-nav-btn">
-                    Lịch sử
+                    <span class="dock-icon" aria-hidden="true">🧾</span>
+                    <span class="dock-label">Lịch sử</span>
+                </a>
+                <a href="dashboard.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">👤</span>
+                    <span class="dock-label">Tài khoản</span>
                 </a>
             </aside>
 
@@ -117,6 +125,41 @@
                         <div class="map-controls-footer">
                             <span id="map-selected-info">Chưa chọn chi nhánh nào</span>
                         </div>
+                        <!-- Info card below map -->
+                        <div id="branch-info-card" class="branch-info-card" hidden aria-live="polite">
+                            <div class="branch-info-top">
+                                <img id="bic-photo" class="branch-info-photo" src="" alt="" loading="lazy" referrerpolicy="no-referrer">
+                                <div class="branch-info-head">
+                                    <div>
+                                        <p class="branch-info-label">Chi nhánh đang chọn</p>
+                                        <h4 id="bic-name" class="branch-info-name">—</h4>
+                                    </div>
+                                    <span id="bic-status" class="branch-info-status">Đang mở cửa</span>
+                                </div>
+                            </div>
+                            <div class="branch-info-grid">
+                                <div class="branch-info-item">
+                                    <span class="branch-info-k">Địa chỉ</span>
+                                    <strong id="bic-address">—</strong>
+                                </div>
+                                <div class="branch-info-item">
+                                    <span class="branch-info-k">Giờ mở cửa</span>
+                                    <strong id="bic-hours">10:00 – 22:30</strong>
+                                </div>
+                                <div class="branch-info-item">
+                                    <span class="branch-info-k">Liên hệ</span>
+                                    <strong id="bic-phone">—</strong>
+                                </div>
+                                <div class="branch-info-item">
+                                    <span class="branch-info-k">Khoảng cách</span>
+                                    <strong id="bic-distance">—</strong>
+                                </div>
+                            </div>
+                            <div class="branch-info-actions">
+                                <a id="bic-route" class="btn-ghost branch-info-action" href="#" target="_self">Chỉ đường</a>
+                                <button type="button" id="bic-focus" class="btn-ghost branch-info-action">Xem trên bản đồ</button>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Sidebar Top 5 chi nhánh gần nhất -->
@@ -135,6 +178,25 @@
                     </aside>
                 </section>
 
+                <!-- ================= LỘ TRÌNH TỚI CHI NHÁNH ================= -->
+                <section class="booking-card booking-route-card" id="booking-route-card" hidden
+                    aria-labelledby="route-heading" style="margin-bottom: 22px;">
+                    <div class="booking-card-header">
+                        <div class="booking-card-title-wrap">
+                            <span class="card-step-badge" aria-hidden="true">🧭</span>
+                            <div>
+                                <h2 id="route-heading" class="booking-card-title">Lộ trình tới chi nhánh</h2>
+                                <p class="booking-card-subtitle">
+                                    Được tính bằng thuật toán chỉ đường nội bộ từ vị trí của bạn tới địa chỉ quán.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="booking-route-body" aria-live="polite">
+                        <div class="reviews-empty">Đang tính lộ trình…</div>
+                    </div>
+                </section>
+
                 <!-- ================= FORM ĐẶT BÀN ================= -->
                 <section class="booking-card" aria-labelledby="form-heading">
                     <div class="booking-card-header">
@@ -146,6 +208,18 @@
                                     Chọn ngày, giờ, số khách và liên hệ để xác nhận đặt chỗ.
                                 </p>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Branch selector above form -->
+                    <div class="form-group branch-select-group">
+                        <label class="bk-label" for="branch-select">Chọn chi nhánh / địa chỉ</label>
+                        <p class="field-hint" style="margin-top:-2px;margin-bottom:10px;">Chọn địa chỉ nhà hàng trước khi điền thông tin đặt bàn.</p>
+                        <select id="branch-select" class="branch-select-dropdown" aria-label="Danh sách chi nhánh và địa chỉ">
+                            <option value="">Đang tải danh sách chi nhánh...</option>
+                        </select>
+                        <div id="branch-select-pills" class="branch-select-pills" role="radiogroup" aria-label="Chọn nhanh chi nhánh">
+                            <!-- rendered by book.js -->
                         </div>
                     </div>
 
@@ -308,7 +382,7 @@
     <!-- Core JS -->
     <script src="../js/auth.js"></script>
     <script src="../js/api.js"></script>
-    <script src="../js/book.js"></script>
+    <script src="../js/book.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang chủ — Restaurant Booking</title>
+    <meta name="description" content="Khám phá nhà hàng tại Hà Nội, xem đánh giá khách hàng, khuyến mãi và đặt bàn chỉ trong vài giây.">
+
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("tr-theme");
+                var theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+                document.documentElement.dataset.theme = theme;
+            } catch (e) {
+                document.documentElement.dataset.theme = "light";
+            }
+        })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/home.css">
+</head>
+
+<body class="app-body home-body">
+    <div class="home-shell">
+        <header class="home-header">
+            <a class="logo home-logo" href="../index.html" aria-label="Restaurant Booking">
+                <span class="logo-mark" aria-hidden="true">
+                    <img src="../assets/logo-mark.png" alt="">
+                </span>
+                <span>Restaurant Booking</span>
+            </a>
+
+            <nav class="home-header-links" aria-label="Liên kết nhanh">
+                <a href="book.html">Đặt bàn</a>
+                <a href="history.html">Lịch sử</a>
+                <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">🌙</button>
+                <a class="home-user" href="dashboard.html" title="Thông tin cá nhân">
+                    <span id="home-avatar" class="home-user-avatar">?</span>
+                    <span id="home-user-name" class="home-user-name">Khách</span>
+                </a>
+            </nav>
+        </header>
+
+        <main>
+            <!-- HERO -->
+            <section class="home-hero" aria-labelledby="home-hero-title">
+                <div class="home-hero-copy">
+                    <p class="home-eyebrow">30+ chi nhánh tại Hà Nội</p>
+                    <h1 id="home-hero-title">Tối nay ăn gì?<br><span>Đặt bàn trong <span class="speed-word" data-text="60 giây">60 giây</span>.</span></h1>
+                    <p class="home-lead">
+                        Chọn nhà hàng theo món ăn, khu vực và đánh giá thật của khách hàng. Giữ bàn trực tuyến,
+                        nhận xác nhận từ nhà hàng và không phải xếp hàng chờ đợi.
+                    </p>
+
+                    <form class="home-search" id="home-search-form" role="search">
+                        <span aria-hidden="true">🔍</span>
+                        <input id="home-search-input" type="search" autocomplete="off"
+                            placeholder="Tìm nhà hàng, món ăn hoặc khu vực...">
+                        <button type="submit" class="btn-primary">Tìm bàn</button>
+                    </form>
+
+                    <div class="home-hero-stats">
+                        <div>
+                            <strong data-count="30" data-suffix="+">0</strong>
+                            <span>Chi nhánh đối tác</span>
+                        </div>
+                        <div>
+                            <strong data-count="4.8" data-decimals="1" data-suffix="★">0</strong>
+                            <span>Điểm hài lòng trung bình</span>
+                        </div>
+                        <div>
+                            <strong>24/7</strong>
+                            <span>Xác nhận trực tuyến</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="home-hero-visual" aria-hidden="true">
+                    <figure class="hero-photo ph1">
+                        <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80"
+                            alt="">
+                    </figure>
+                    <figure class="hero-photo ph2">
+                        <img src="https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=600&q=80"
+                            alt="">
+                    </figure>
+                    <figure class="hero-photo ph3">
+                        <img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=700&q=80"
+                            alt="">
+                    </figure>
+                    <div class="hero-rating-float">
+                        <span class="star" aria-hidden="true">★</span>
+                        <div>
+                            <strong>4.8/5</strong>
+                            <span>từ khách đã đặt bàn</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VOUCHER -->
+            <section class="promo-rail" aria-label="Khuyến mãi hôm nay">
+                <article class="promo-card">
+                    <div class="promo-emoji" aria-hidden="true">🎁</div>
+                    <div>
+                        <strong>Giảm 15% món chính</strong>
+                        <span>Áp dụng khi đặt bàn trước 18:00</span>
+                    </div>
+                </article>
+                <article class="promo-card">
+                    <div class="promo-emoji" aria-hidden="true">🍰</div>
+                    <div>
+                        <strong>Tặng tráng miệng</strong>
+                        <span>Cho bàn từ 4 khách trở lên</span>
+                    </div>
+                </article>
+                <article class="promo-card">
+                    <div class="promo-emoji" aria-hidden="true">⏰</div>
+                    <div>
+                        <strong>Happy Hour 17–19h</strong>
+                        <span>Đồ uống 1+1 tại quầy bar</span>
+                    </div>
+                </article>
+                <article class="promo-card">
+                    <div class="promo-emoji" aria-hidden="true">🎂</div>
+                    <div>
+                        <strong>Miễn phí giữ bàn tiệc</strong>
+                        <span>Trang trí bàn sinh nhật theo yêu cầu</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- DANH SÁCH NHÀ HÀNG -->
+            <section class="home-section" id="restaurants" aria-labelledby="featured-heading">
+                <div class="section-head">
+                    <div>
+                        <p class="section-eyebrow">Khám phá</p>
+                        <h2 id="featured-heading">Nhà hàng nổi bật</h2>
+                        <p class="section-sub">Thẻ nhà hàng kèm ảnh thực tế, điểm đánh giá từ Foody và ưu đãi đang chạy.</p>
+                    </div>
+                    <div id="home-filters" class="filter-chips" role="tablist" aria-label="Lọc theo loại món"></div>
+                </div>
+
+                <div id="restaurant-grid" class="restaurant-grid" aria-live="polite"></div>
+                <div id="grid-empty" class="grid-empty" hidden>
+                    Không tìm thấy nhà hàng phù hợp. Hãy thử từ khóa hoặc bộ lọc khác.
+                </div>
+                <nav id="pagination" class="pagination" aria-label="Phân trang nhà hàng"></nav>
+            </section>
+
+            <!-- CHI TIẾT + ĐÁNH GIÁ -->
+            <section id="restaurant-detail" class="detail-wrap" hidden aria-live="polite"></section>
+
+            <!-- GỢI Ý -->
+            <section class="home-section" id="recommendations" aria-labelledby="reco-heading">
+                <div class="section-head">
+                    <div>
+                        <p class="section-eyebrow">Dành riêng cho bạn</p>
+                        <h2 id="reco-heading">Đề xuất cho bạn</h2>
+                        <p class="section-sub" id="reco-sub">
+                            Dựa trên lịch sử đặt bàn, khẩu vị quen thuộc và số bàn còn trống của từng chi nhánh.
+                        </p>
+                    </div>
+                </div>
+                <div id="reco-grid" class="reco-grid"></div>
+            </section>
+
+            <!-- FAQ + TIN TỨC -->
+            <section class="home-section split-section" aria-label="Câu hỏi thường gặp và tin tức">
+                <div>
+                    <h2>Câu hỏi thường gặp</h2>
+                    <div class="faq-list">
+                        <details class="faq-item" open>
+                            <summary>Đặt bàn qua website có mất phí không?</summary>
+                            <p>Hoàn toàn miễn phí. Bạn chỉ cần chọn chi nhánh, khung giờ và số khách; nhà hàng sẽ xác
+                                nhận đơn qua hệ thống và email.</p>
+                        </details>
+                        <details class="faq-item">
+                            <summary>Tôi có thể đổi giờ hoặc huỷ đặt bàn không?</summary>
+                            <p>Có. Bạn có thể huỷ trong trang Lịch sử đặt bàn trước giờ dùng bữa ít nhất 24 giờ. Nếu
+                                cần đổi giờ, hãy huỷ đơn cũ và đặt lại khung giờ mong muốn.</p>
+                        </details>
+                        <details class="faq-item">
+                            <summary>Bao lâu thì nhà hàng xác nhận đơn?</summary>
+                            <p>Đa số đơn được duyệt trong vòng 15 phút trong giờ hoạt động. Trạng thái đơn được cập nhật
+                                trực tiếp trong mục Lịch sử.</p>
+                        </details>
+                        <details class="faq-item">
+                            <summary>Đặt bàn cho nhóm đông người thì sao?</summary>
+                            <p>Bạn có thể chọn số khách tới 10+. Với nhóm từ 10 khách, nhà hàng sẽ liên hệ để bố trí bàn
+                                dài hoặc phòng riêng phù hợp.</p>
+                        </details>
+                        <details class="faq-item">
+                            <summary>Có cần đặt cọc trước không?</summary>
+                            <p>Không cần đặt cọc với đặt bàn thông thường. Một số gói tiệc riêng có thể yêu cầu xác
+                                nhận trước — nhà hàng sẽ thông báo khi duyệt đơn.</p>
+                        </details>
+                    </div>
+                </div>
+
+                <div>
+                    <h2>Tin tức &amp; trải nghiệm</h2>
+                    <div class="news-grid" id="news-grid"></div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="home-footer">
+            <div>
+                <a class="logo home-logo" href="../index.html">
+                    <span class="logo-mark" aria-hidden="true">
+                        <img src="../assets/logo-mark.png" alt="">
+                    </span>
+                    <span>Restaurant Booking</span>
+                </a>
+                <p>Đặt bàn nhà hàng tại Hà Nội — nhanh, rõ ràng và không phải chờ đợi.</p>
+            </div>
+            <div class="home-footer-links">
+                <a href="book.html">Đặt bàn</a>
+                <a href="history.html">Lịch sử</a>
+                <a href="dashboard.html">Tài khoản</a>
+                <a href="../index.html">Giới thiệu</a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Dock điều hướng nổi -->
+    <nav class="dash-sidebar home-dock" aria-label="Menu tài khoản">
+        <a href="home.html" class="dash-nav-btn active" aria-current="page">
+            <span class="dock-icon" aria-hidden="true">🏠</span>
+            <span class="dock-label">Trang chủ</span>
+        </a>
+        <a href="book.html" class="dash-nav-btn">
+            <span class="dock-icon" aria-hidden="true">🍽️</span>
+            <span class="dock-label">Đặt bàn</span>
+        </a>
+        <a href="history.html" class="dash-nav-btn">
+            <span class="dock-icon" aria-hidden="true">🧾</span>
+            <span class="dock-label">Lịch sử</span>
+        </a>
+        <a href="dashboard.html" class="dash-nav-btn">
+            <span class="dock-icon" aria-hidden="true">👤</span>
+            <span class="dock-label">Tài khoản</span>
+        </a>
+    </nav>
+
+    <!-- Modal tin tức -->
+    <div id="news-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="news-modal-title">
+        <div class="modal-window large">
+            <div class="modal-head">
+                <h3 id="news-modal-title" class="modal-title">Tin tức &amp; trải nghiệm</h3>
+                <button type="button" id="news-modal-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
+            </div>
+            <div id="news-modal-content" class="modal-body news-modal-body"></div>
+            <div class="modal-foot">
+                <button type="button" id="news-modal-ok" class="btn-primary">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/auth.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="../js/motion.js"></script>
+    <script src="../js/home.js?v=3"></script>
+    <script src="../js/theme.js"></script>
+</body>
+
+</html>
