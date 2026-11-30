@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/features.css?v=1">
 </head>
 
 <body class="app-body">
@@ -51,7 +52,7 @@
                 <div class="booking-hero-header" style="text-align:left; margin-bottom:24px;">
                     <h1 class="booking-hero-title">Lịch Sử Đặt Bàn</h1>
                     <p class="booking-hero-desc" style="margin:0;">
-                        Theo dõi danh sách các lần đặt bàn, tình trạng phê duyệt từ nhà hàng và thực hiện hủy chỗ khi cần thiết.
+                        Theo dõi danh sách các lần đặt bàn, vé QR check-in, hàng chờ thông minh và hủy chỗ theo quy tắc 24 giờ.
                     </p>
                 </div>
 
@@ -75,11 +76,15 @@
                 </div>
             </div>
 
+            <!-- #7 Hàng chờ thông minh của bạn -->
+            <section id="my-waitlist-section" hidden style="margin-bottom:20px;"></section>
+
             <!-- Filter Navigation Tabs -->
             <nav class="history-filter-nav" aria-label="Lọc lịch sử đặt bàn">
                 <button type="button" class="filter-tab-btn active" data-filter="ALL">Tất cả đặt bàn</button>
                 <button type="button" class="filter-tab-btn" data-filter="PENDING">Chờ xác nhận</button>
                 <button type="button" class="filter-tab-btn" data-filter="CONFIRMED">Đã xác nhận</button>
+                <button type="button" class="filter-tab-btn" data-filter="COMPLETED">Hoàn tất</button>
                 <button type="button" class="filter-tab-btn" data-filter="CANCELLED">Đã hủy</button>
             </nav>
 
@@ -91,10 +96,30 @@
         </div>
     </div>
 
+    <!-- Modal QR Check-in (#2) -->
+    <div id="history-qr-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="history-qr-title">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3 id="history-qr-title" class="modal-title">🎫 Vé QR Check-in</h3>
+                <button type="button" id="history-qr-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body" style="text-align:center;">
+                <p id="history-qr-branch" style="margin-top:0;font-weight:700;"></p>
+                <div id="history-qr-box" class="tr-qr-wrap"></div>
+                <div class="calendar-btn-group">
+                    <a id="history-gcal-link" class="btn-mini-outline" href="#" target="_blank" rel="noopener">📅 Google Calendar</a>
+                    <a id="history-ics-link" class="btn-mini-outline" href="#" download>⬇ Tải file Lịch (.ics)</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js"></script>
-    <script src="../js/history.js"></script>
+    <script src="../js/api.js?v=2"></script>
+    <script src="../js/qr-mini.js?v=2"></script>
+    <script src="../js/history.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 

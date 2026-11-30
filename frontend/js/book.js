@@ -55,7 +55,8 @@ const DEFAULT_BRANCH_PHOTO =
 function resolveBookImageSrc(src) {
     const value = String(src || "").trim();
     if (value.startsWith("/static/")) {
-        return `..${value}`;
+        const base = typeof API_BASE !== "undefined" ? API_BASE : "..";
+        return `${base}${value}`;
     }
     return value;
 }
@@ -68,7 +69,10 @@ function normalizeBranch(b, index = 0) {
     const lat = Number(b.latitude != null ? b.latitude : b.lat);
     const lng = Number(b.longitude != null ? b.longitude : b.lng);
     const fallbackId = Number(b.id) || index + 1;
-    const fallbackRating = (4.3 + (fallbackId % 7) / 10).toFixed(1);
+    const ratingValue =
+        b.average_rating != null && Number(b.reviews_count) > 0
+            ? Number(b.average_rating).toFixed(1)
+            : (b.rating || "Mới");
     const totalTables = b.total_tables != null ? b.total_tables : 10 + (fallbackId % 40);
     const availableTables = b.available_tables != null
         ? b.available_tables
@@ -81,7 +85,7 @@ function normalizeBranch(b, index = 0) {
         name: b.name || b.restaurant_name || "Chi nhánh",
         address: b.address || "",
         cuisine: b.cuisine || "Ẩm thực Việt Nam",
-        rating: b.rating || fallbackRating,
+        rating: ratingValue,
         reviewsCount: b.reviews_count || 0,
         distanceKm: b.distance_km != null ? Number(b.distance_km) : null,
         durationMin: b.duration_min != null ? Number(b.duration_min) : (b.estimated_time_minutes != null ? Number(b.estimated_time_minutes) : null),
@@ -134,16 +138,27 @@ const bookingState = {
     date: "",
     time: "",
     guestCount: 2,
+    tableNumber: null,
+    seatingArea: "",
+    preOrderedDishes: [],
+    voucherCode: "",
+    specialRequest: "",
     customerName: "",
     customerPhone: "",
     userLat: null,
     userLng: null
 };
+window.bookingState = bookingState;
 
 // Biến quản lý Leaflet Map
 let bookingMap = null;
 let branchLayer = null;
+let overviewLayer = null;
+let routeLayer = null;
 let userMarker = null;
+let latestRouteReqId = 0;
+let overviewBranches = [];
+let overviewRedrawTimer = null;
 const branchMarkers = new Map(); // id -> L.marker
 let activeHighlightedBranchId = null;
 
@@ -233,12 +248,15 @@ async function loadBranchesData() {
         if (Array.isArray(data) && data.length > 0) {
             currentBranches = data.map((b, idx) => {
                 const info = imageByRestaurant.get(Number(b.restaurant_id));
-                const photos = info && Array.isArray(info.photos) ? info.photos : [];
+                const branchPhotos = Array.isArray(b.photos) ? b.photos.filter(Boolean) : [];
+                const photos = branchPhotos.length
+                    ? branchPhotos
+                    : (info && Array.isArray(info.photos) ? info.photos : []);
                 return normalizeBranch(
                     {
                         ...b,
-                        image_url: (photos[0] || (info && info.image_url) || b.image_url || ""),
-                        fallback_image_url: (info && info.fallback_image_url) || "",
+                        image_url: (b.image_url || photos[0] || (info && info.image_url) || ""),
+                        fallback_image_url: (b.fallback_image_url || (info && info.fallback_image_url) || ""),
                         photos,
                     },
                     idx
@@ -316,6 +334,7 @@ function initBookingMap() {
 
     // Trung tâm mặc định: Hà Nội (khu vực dữ liệu seed)
     bookingMap = L.map(mapContainer, {
+        preferCanvas: true,
         scrollWheelZoom: true,
         zoomControl: true
     }).setView([21.0285, 105.8542], 12);
@@ -325,16 +344,21 @@ function initBookingMap() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
     }).addTo(bookingMap);
 
+    routeLayer = L.layerGroup().addTo(bookingMap);
+    overviewLayer = L.layerGroup().addTo(bookingMap);
     branchLayer = L.layerGroup().addTo(bookingMap);
+
+    bookingMap.on("zoomend moveend", () => {
+        if (!overviewBranches.length) return;
+        clearTimeout(overviewRedrawTimer);
+        overviewRedrawTimer = setTimeout(renderOverviewCanvasDots, 70);
+    });
 
     // Leaflet cần biết kích thước thật của container sau khi CSS/layout chạy xong
     setTimeout(() => bookingMap && bookingMap.invalidateSize(), 200);
     return bookingMap;
 }
 
-/**
- * Vẽ marker vị trí khách hàng (nếu đã có toạ độ).
- */
 function renderUserMarker() {
     if (!bookingMap) return;
     if (userMarker) {
@@ -346,39 +370,136 @@ function renderUserMarker() {
     userMarker = L.marker([bookingState.userLat, bookingState.userLng], {
         icon: L.divIcon({
             className: "custom-user-marker",
-            html: `<div style="background:#2e7d32; color:white; width:20px; height:20px; border-radius:50%; border:3px solid white; box-shadow:0 0 10px rgba(0,0,0,0.5);"></div>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-        })
-    }).bindPopup("<b>Vị trí của bạn</b>").addTo(bookingMap);
+            html: `<div style="background:#2e7d32; color:white; width:18px; height:18px; border-radius:50%; border:2.5px solid white; box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
+        }),
+    })
+        .bindPopup("<b>Vị trí của bạn</b>")
+        .addTo(bookingMap);
+}
+
+function createMiniRedPinIcon(isFeatured = true) {
+    const fill = isFeatured ? "#d32f2f" : "#e65100";
+    return L.divIcon({
+        className: "mini-red-pin-marker",
+        html: `<svg width="18" height="24" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1.5C6.5 1.5 2 6 2 11.5c0 7.4 10 18.8 10 18.8s10-11.4 10-18.8C22 6 17.5 1.5 12 1.5z" fill="${fill}" stroke="#ffffff" stroke-width="2"/><circle cx="12" cy="11.5" r="3.6" fill="#ffffff"/></svg>`,
+        iconSize: [18, 24],
+        iconAnchor: [9, 23],
+        popupAnchor: [0, -20],
+    });
+}
+
+function getAverageBranchRating(list) {
+    const rated = (list || [])
+        .map((b) => parseFloat(b.rating))
+        .filter((r) => Number.isFinite(r) && r > 0);
+    if (!rated.length) return 4.1;
+    return rated.reduce((sum, r) => sum + r, 0) / rated.length;
+}
+
+function renderOverviewCanvasDots() {
+    if (!bookingMap || !overviewLayer) return;
+    overviewLayer.clearLayers();
+    if (!overviewBranches.length) return;
+
+    const zoom = bookingMap.getZoom();
+    const bounds = bookingMap.getBounds().pad(0.08);
+    const avgRating = getAverageBranchRating(overviewBranches);
+    const zoomedOut = zoom < 14;
+    const selectedId = bookingState.selectedBranch ? Number(bookingState.selectedBranch.id) : null;
+
+    let visible = overviewBranches.filter((b) => {
+        if (!Number.isFinite(b.lat) || !Number.isFinite(b.lng)) return false;
+        if (selectedId != null && Number(b.id) === selectedId) return false;
+        if (!bounds.contains([b.lat, b.lng])) return false;
+        if (zoomedOut) {
+            const r = parseFloat(b.rating);
+            return Number.isFinite(r) && r > avgRating;
+        }
+        return true;
+    });
+
+    if (zoomedOut) {
+        visible.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+        if (visible.length > 130) visible = visible.slice(0, 130);
+    } else if (visible.length > 220) {
+        visible = visible.slice(0, 220);
+    }
+
+    visible.forEach((branch) => {
+        const rNum = parseFloat(branch.rating) || avgRating;
+        const isFeatured = rNum > avgRating;
+        const pin = L.marker([branch.lat, branch.lng], {
+            icon: createMiniRedPinIcon(isFeatured),
+        }).addTo(overviewLayer);
+
+        pin.bindPopup(`
+            <div class="popup-branch-box">
+                <div class="top5-cuisine">${escapeBookingHtml(branch.cuisine)}</div>
+                <h4 class="popup-branch-title">${escapeBookingHtml(branch.name)}</h4>
+                <div class="popup-branch-addr">${escapeBookingHtml(branch.address)}</div>
+                <div class="popup-branch-meta">
+                    <span>★ ${escapeBookingHtml(branch.rating)}</span>
+                </div>
+                <button type="button" class="btn-popup-select" onclick="window.selectBranchById(${branch.id})">Chọn chi nhánh này</button>
+            </div>
+        `);
+        pin.on("click", () => selectBranch(branch));
+    });
+
+    if (bookingState.selectedBranch) {
+        const sb = bookingState.selectedBranch;
+        if (Number.isFinite(sb.lat) && Number.isFinite(sb.lng)) {
+            const pinIcon = L.divIcon({
+                className: "custom-leaflet-marker selected-pin",
+                html: `<div class="map-pin-inner"><span class="map-pin-label">★</span></div>`,
+                iconSize: [28, 28],
+                iconAnchor: [14, 28],
+                popupAnchor: [0, -26],
+            });
+            const selMarker = L.marker([sb.lat, sb.lng], { icon: pinIcon }).addTo(overviewLayer);
+            selMarker.bindPopup(`<strong>${escapeBookingHtml(sb.name)}</strong><br>${escapeBookingHtml(sb.address)}`);
+        }
+    }
 }
 
 /**
  * Vẽ lại marker cho danh sách chi nhánh truyền vào.
  * @param {Array} branches Danh sách chi nhánh cần vẽ
- * @param {boolean} numbered true = đánh số thứ tự (Top 5), false = chấm tròn
+ * @param {boolean} numbered true = đánh số thứ tự (Top 5), false = chấm tròn nhỏ theo mức thu phóng
  */
 function renderMapMarkers(branches, numbered = true) {
     initBookingMap();
     if (!bookingMap || !branchLayer) return;
 
     branchLayer.clearLayers();
+    if (overviewLayer) overviewLayer.clearLayers();
     branchMarkers.clear();
 
+    if (!numbered) {
+        overviewBranches = Array.isArray(branches) ? branches : [];
+        renderOverviewCanvasDots();
+        renderUserMarker();
+        return;
+    }
+
+    overviewBranches = [];
     (branches || []).forEach((branch, idx) => {
         if (!Number.isFinite(branch.lat) || !Number.isFinite(branch.lng)) return;
 
         const isSelected = bookingState.selectedBranch && bookingState.selectedBranch.id === branch.id;
+        const isExtraSelected = numbered && idx >= 5;
         const pinIcon = L.divIcon({
             className: `custom-leaflet-marker ${isSelected ? "selected-pin" : ""}`,
             html: `
                 <div class="map-pin-inner">
-                    <span class="map-pin-label">${numbered ? idx + 1 : "•"}</span>
+                    <span class="map-pin-label">${isExtraSelected ? "★" : idx + 1}</span>
                 </div>
             `,
-            iconSize: [40, 40],
-            iconAnchor: [20, 40],
-            popupAnchor: [0, -38]
+            iconSize: [28, 28],
+            iconAnchor: [14, 28],
+            popupAnchor: [0, -26]
         });
 
         const marker = L.marker([branch.lat, branch.lng], { icon: pinIcon }).addTo(branchLayer);
@@ -389,12 +510,12 @@ function renderMapMarkers(branches, numbered = true) {
 
         marker.bindPopup(`
             <div class="popup-branch-box">
-                <div class="top5-cuisine">${branch.cuisine}</div>
-                <h4 class="popup-branch-title">${branch.name}</h4>
-                <div class="popup-branch-addr">${branch.address}</div>
+                <div class="top5-cuisine">${escapeBookingHtml(branch.cuisine)}</div>
+                <h4 class="popup-branch-title">${escapeBookingHtml(branch.name)}</h4>
+                <div class="popup-branch-addr">${escapeBookingHtml(branch.address)}</div>
                 <div class="popup-branch-meta">
                     <span>${distanceText}</span>
-                    <span class="top5-rating">★ ${branch.rating}</span>
+                    <span class="top5-rating">★ ${escapeBookingHtml(branch.rating)}</span>
                 </div>
                 <button type="button" class="btn-popup-select" id="btn-popup-pick-${branch.id}">
                     ${isSelected ? "✓ Đang chọn chi nhánh này" : "Chọn chi nhánh này"}
@@ -522,6 +643,11 @@ function renderTop5Branches(branchesList) {
             ? `🪑 ${branch.availableTables} bàn trống`
             : `🪑 ${branch.totalTables || 0} bàn`;
 
+        const thumbSrc = resolveBookImageSrc(
+            branch.image || (branch.photos && branch.photos[0]) || branch.fallbackImage || DEFAULT_BRANCH_PHOTO
+        );
+        const fallbackSrc = resolveBookImageSrc(branch.fallbackImage || DEFAULT_BRANCH_PHOTO);
+
         const card = document.createElement("div");
         card.className = `top5-card-item ${isSelected ? "selected" : ""}`;
         card.dataset.branchId = branch.id;
@@ -529,7 +655,7 @@ function renderTop5Branches(branchesList) {
         card.innerHTML = `
             <div class="top5-card-header">
                 <div class="top5-rank-badge">${idx + 1}</div>
-                <div class="top5-card-thumb" style="display:grid;place-items:center;font-size:1.6rem;">🍽️</div>
+                <img class="top5-card-thumb" src="${escapeBookingHtml(thumbSrc)}" alt="${escapeBookingHtml(branch.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${escapeBookingHtml(fallbackSrc)}'">
                 <div class="top5-card-meta">
                     <div class="top5-card-name" title="${branch.name}">${branch.name}</div>
                     <div class="top5-card-cuisine">${branch.cuisine}</div>
@@ -658,14 +784,12 @@ function renderBranchInfoCard(branch) {
         route.target = "_blank";
         route.rel = "noopener";
         route.onclick = (e) => {
-            if (branch.restaurantId) {
-                e.preventDefault();
-                const params = new URLSearchParams({
-                    branch: String(branch.id),
-                    restaurant: String(branch.restaurantId),
-                });
-                void showRequestedRoute(params);
-            }
+            e.preventDefault();
+            const params = new URLSearchParams({
+                branch: String(branch.id),
+                restaurant: String(branch.restaurantId || ""),
+            });
+            void showRequestedRoute(params);
         };
     }
     const focus = document.getElementById("bic-focus");
@@ -677,9 +801,11 @@ function renderBranchInfoCard(branch) {
 /**
  * Chọn chi nhánh để đặt bàn
  */
-function selectBranch(branch, { silent = false } = {}) {
+function selectBranch(branch, { silent = false, fitRoute = true } = {}) {
     if (!branch) return;
     bookingState.selectedBranch = branch;
+    bookingState.tableNumber = null;
+    bookingState.seatingArea = "";
 
     // Cập nhật giao diện danh sách (giữ nguyên prompt Top 5 nếu chưa tìm địa chỉ)
     const hasTop5Cards = Boolean(document.querySelector("#top-branches-list .top5-card-item"));
@@ -690,6 +816,9 @@ function selectBranch(branch, { silent = false } = {}) {
     }
 
     // Cập nhật marker styles trên bản đồ
+    if (overviewBranches.length > 0) {
+        renderOverviewCanvasDots();
+    }
     branchMarkers.forEach((marker, id) => {
         const markerEl = marker.getElement();
         if (markerEl) {
@@ -703,17 +832,40 @@ function selectBranch(branch, { silent = false } = {}) {
         }
     });
 
-    // Làm nổi bật vị trí chi nhánh vừa chọn trên bản đồ
-    highlightBranch(branch.id, true);
+    // Nếu đã có vị trí xuất phát, vẽ tuyến đường Dijkstra trên bản đồ; ngược lại zoom tới marker
+    const hasUserOrigin = bookingState.userLat != null && bookingState.userLng != null;
+    highlightBranch(branch.id, !hasUserOrigin);
 
     // Cập nhật tóm tắt thông tin đặt bàn + info card bên dưới bản đồ
     updateSummary();
     renderBranchInfoCard(branch);
 
+    if (hasUserOrigin) {
+        void updateSelectedBranchRoute({ showPanel: false, fitMap: fitRoute });
+    }
+
+    if (!(branch.photos && branch.photos.length) && !branch.image && branch.id) {
+        void api
+            .get(`/restaurants/branch/${branch.id}/photos?limit=3`)
+            .then((res) => {
+                const photos = res && Array.isArray(res.photos) ? res.photos.filter(Boolean) : [];
+                if (!photos.length) return;
+                branch.photos = photos;
+                branch.image = photos[0];
+                if (bookingState.selectedBranch && bookingState.selectedBranch.id === branch.id) {
+                    renderBranchInfoCard(branch);
+                }
+            })
+            .catch(() => {});
+    }
+
     if (!silent) {
         showToast(`Đã chọn chi nhánh: ${branch.name}`, "success", 2400);
     }
+    window.dispatchEvent(new CustomEvent("tr:branch-selected", { detail: branch }));
 }
+window.selectBranch = selectBranch;
+window.trGetBookingMap = () => ({ map: bookingMap, routeLayer, currentBranches });
 
 // Cho phép gọi chọn chi nhánh từ popup của Leaflet
 window.selectBranchById = function(id) {
@@ -906,6 +1058,7 @@ function updateSummary() {
             ? `Đã chọn: ${branch.name}`
             : "Chưa chọn chi nhánh nào";
     }
+    window.dispatchEvent(new CustomEvent("tr:booking-state-changed", { detail: bookingState }));
 }
 
 /**
@@ -960,6 +1113,7 @@ function showConfirmationTicket(resData) {
     // Ghi lại thời điểm vé vừa hiện — dùng để chặn cú click/tap "đúp" còn sót
     // từ nút Xác nhận rơi trúng nút Đóng ngay sau khi vé mở ra.
     modal.dataset.openedAt = String(Date.now());
+    window.dispatchEvent(new CustomEvent("tr:ticket-opened", { detail: resData }));
 }
 
 /**
@@ -1006,10 +1160,16 @@ async function handleBookingSubmit() {
 
     setLoading(true, "Đang gửi yêu cầu đặt chỗ tới nhà hàng...");
 
+    const specialReqEl = document.getElementById("book-special-req");
     const reservationPayload = {
         branch_id: bookingState.selectedBranch.id,
         reservation_time: `${bookingState.date}T${bookingState.time}:00`,
         guest_count: bookingState.guestCount,
+        table_number: bookingState.tableNumber || undefined,
+        seating_area: bookingState.seatingArea || undefined,
+        pre_ordered_dishes: Array.isArray(bookingState.preOrderedDishes) ? bookingState.preOrderedDishes : [],
+        voucher_code: bookingState.voucherCode || undefined,
+        special_request: (specialReqEl ? specialReqEl.value.trim() : bookingState.specialRequest) || undefined,
         customer_name: custName,
         customer_phone: custPhone
     };
@@ -1032,9 +1192,14 @@ async function handleBookingSubmit() {
                 reservation_time: `${bookingState.time} • ${formatDateVi(bookingState.date)}`,
                 raw_time: apiRes.reservation_time,
                 guest_count: apiRes.guest_count,
-                // Backend chỉ gán số bàn khi chủ quán xác nhận -> giữ null để vé ghi
-                // "Sẽ được sắp xếp khi bạn đến nhà hàng" thay vì bịa số bàn ngẫu nhiên
                 table_number: apiRes.table_number ?? null,
+                seating_area: apiRes.seating_area || bookingState.seatingArea || null,
+                checkin_code: apiRes.checkin_code || null,
+                pre_ordered_dishes: apiRes.pre_ordered_dishes || [],
+                voucher_code: apiRes.voucher_code || null,
+                discount_amount: apiRes.discount_amount || 0,
+                estimated_total: apiRes.estimated_total || 0,
+                deposit_amount: apiRes.deposit_amount || 0,
                 customer_name: apiRes.customer?.full_name || custName,
                 customer_phone: apiRes.customer?.phone || custPhone,
                 status: apiRes.status,
@@ -1122,12 +1287,13 @@ function bookingRouteSvg(geometry) {
     const maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs);
     const maxLng = Math.max(...lngs);
+    const cosLat = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180) || 1;
     const spanLat = maxLat - minLat || 0.0005;
-    const spanLng = maxLng - minLng || 0.0005;
+    const spanLng = (maxLng - minLng) * cosLat || 0.0005;
     const scale = Math.min((width - padding * 2) / spanLng, (height - padding * 2) / spanLat);
-    const offsetX = (width - spanLng * scale) / 2 - minLng * scale;
+    const offsetX = (width - spanLng * scale) / 2 - minLng * cosLat * scale;
     const offsetY = (height - spanLat * scale) / 2 + maxLat * scale;
-    const project = (lat, lng) => [lng * scale + offsetX, offsetY - lat * scale];
+    const project = (lat, lng) => [lng * cosLat * scale + offsetX, offsetY - lat * scale];
     const projected = points.map((point) => project(Number(point[0]), Number(point[1])));
     const path = projected
         .map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
@@ -1145,6 +1311,119 @@ function bookingRouteSvg(geometry) {
         <text x="${endX.toFixed(1)}" y="${(endY - 14).toFixed(1)}" text-anchor="middle"
             fill="#8a1c16" font-size="11" font-weight="600">Nhà hàng</text>
     </svg>`;
+}
+
+function drawRouteOnBookingMap(route, origin, branch, { fitBounds = false } = {}) {
+    initBookingMap();
+    if (!bookingMap || !routeLayer) return;
+
+    routeLayer.clearLayers();
+    if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+        bookingState.userLat = Number(origin.lat);
+        bookingState.userLng = Number(origin.lng);
+        renderUserMarker();
+    }
+
+    const coords = (Array.isArray(route?.geometry) ? route.geometry : [])
+        .filter((pt) => Array.isArray(pt) && pt.length >= 2)
+        .map(([lat, lng]) => [Number(lat), Number(lng)])
+        .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+
+    if (coords.length < 2) return;
+
+    // Viền trắng bên ngoài + tuyến đường chính đỏ đậm bám sát từng ngã rẽ OSM
+    L.polyline(coords, {
+        color: "#ffffff",
+        weight: 8,
+        opacity: 0.92,
+        lineCap: "round",
+        lineJoin: "round",
+    }).addTo(routeLayer);
+
+    L.polyline(coords, {
+        color: "#b83227",
+        weight: 5,
+        opacity: 0.92,
+        lineCap: "round",
+        lineJoin: "round",
+    }).addTo(routeLayer);
+
+    if (origin && haversineKm(origin.lat, origin.lng, coords[0][0], coords[0][1]) > 0.01) {
+        L.polyline([[origin.lat, origin.lng], coords[0]], {
+            color: "#b83227",
+            weight: 3,
+            opacity: 0.65,
+            dashArray: "5, 6",
+        }).addTo(routeLayer);
+    }
+
+    const lastPt = coords[coords.length - 1];
+    if (branch && Number.isFinite(branch.lat) && Number.isFinite(branch.lng) &&
+        haversineKm(lastPt[0], lastPt[1], branch.lat, branch.lng) > 0.01) {
+        L.polyline([lastPt, [branch.lat, branch.lng]], {
+            color: "#b83227",
+            weight: 3,
+            opacity: 0.65,
+            dashArray: "5, 6",
+        }).addTo(routeLayer);
+    }
+
+    if (fitBounds) {
+        const boundsPts = [...coords];
+        if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+            boundsPts.push([origin.lat, origin.lng]);
+        }
+        if (branch && Number.isFinite(branch.lat) && Number.isFinite(branch.lng)) {
+            boundsPts.push([branch.lat, branch.lng]);
+        }
+        bookingMap.fitBounds(L.latLngBounds(boundsPts), { padding: [44, 44], maxZoom: 16 });
+    }
+}
+
+async function fetchBranchRoute(origin, branch) {
+    return api.get(
+        `/restaurants/directions/route?from_lat=${origin.lat}&from_lng=${origin.lng}&to_lat=${branch.lat}&to_lng=${branch.lng}&branch_id=${branch.id}`
+    );
+}
+
+async function updateSelectedBranchRoute({ showPanel = false, fitMap = false } = {}) {
+    const branch = bookingState.selectedBranch;
+    if (!branch || bookingState.userLat == null || bookingState.userLng == null) return null;
+    if (!Number.isFinite(branch.lat) || !Number.isFinite(branch.lng)) return null;
+
+    const reqId = ++latestRouteReqId;
+    const origin = {
+        lat: bookingState.userLat,
+        lng: bookingState.userLng,
+        manual: Boolean(bookingState.userManualOrigin),
+    };
+
+    try {
+        const route = await fetchBranchRoute(origin, branch);
+        if (reqId !== latestRouteReqId) return null;
+        if (!bookingState.selectedBranch || bookingState.selectedBranch.id !== branch.id) return null;
+
+        if (route.distance_km != null) {
+            branch.distanceKm = Number(route.distance_km);
+        }
+        if (route.duration_minutes != null) {
+            branch.durationMin = Number(route.duration_minutes);
+        }
+        renderBranchInfoCard(branch);
+        updateSummary();
+        drawRouteOnBookingMap(route, origin, branch, { fitBounds: fitMap });
+
+        const routeCard = document.getElementById("booking-route-card");
+        const routeBody = document.getElementById("booking-route-body");
+        if (routeCard && routeBody && (showPanel || !routeCard.hidden)) {
+            routeCard.hidden = false;
+            routeBody.innerHTML = bookingRouteMarkup(branch, route, origin);
+        }
+        return route;
+    } catch (err) {
+        console.warn("[book] Không vẽ được tuyến đường Dijkstra:", err.message);
+        return null;
+    }
 }
 
 function bookingGeolocation() {
@@ -1224,15 +1503,14 @@ function escapeBookingHtml(value) {
 
 async function showRequestedRoute(params) {
     const branchId = Number(params.get("branch"));
-    const branch = currentBranches.find((item) => item.id === branchId);
-    const restaurantId = Number(params.get("restaurant")) || (branch && branch.restaurantId);
+    const branch = currentBranches.find((item) => item.id === branchId) || bookingState.selectedBranch;
     const card = document.getElementById("booking-route-card");
     const body = document.getElementById("booking-route-body");
     if (!card || !body) return;
 
     card.hidden = false;
 
-    if (!branch || !restaurantId) {
+    if (!branch || !Number.isFinite(branch.lat) || !Number.isFinite(branch.lng)) {
         body.innerHTML = `<div class="reviews-empty">Chưa xác định được nhà hàng để chỉ đường.</div>`;
         return;
     }
@@ -1241,18 +1519,49 @@ async function showRequestedRoute(params) {
 
     let origin = null;
     if (bookingState.userLat != null && bookingState.userLng != null) {
-        origin = { lat: bookingState.userLat, lng: bookingState.userLng, manual: false };
+        origin = {
+            lat: bookingState.userLat,
+            lng: bookingState.userLng,
+            manual: Boolean(bookingState.userManualOrigin),
+        };
     } else {
-        origin = await bookingGeolocation();
+        const addrInput = document.getElementById("book-address");
+        const rawAddr =
+            (addrInput && addrInput.value.trim()) ||
+            (localStorage.getItem("tr-default-address") || "").trim();
+        if (rawAddr && typeof window._resolveBookingAddress === "function") {
+            try {
+                const pt = await window._resolveBookingAddress(rawAddr);
+                if (pt && Number.isFinite(pt.lat) && Number.isFinite(pt.lng)) {
+                    origin = { lat: pt.lat, lng: pt.lng, manual: false };
+                    bookingState.userLat = pt.lat;
+                    bookingState.userLng = pt.lng;
+                    bookingState.userManualOrigin = false;
+                }
+            } catch {
+                // fallback geolocation
+            }
+        }
+        if (!origin) {
+            origin = await bookingGeolocation();
+        }
     }
-    if (!origin) origin = { lat: 21.0285, lng: 105.8542, manual: true };
+    if (!origin) {
+        origin = { lat: 21.0285, lng: 105.8542, manual: true };
+        bookingState.userLat = origin.lat;
+        bookingState.userLng = origin.lng;
+        bookingState.userManualOrigin = true;
+    }
 
     try {
-        const route = await api.get(
-            `/restaurants/${restaurantId}/directions?from_lat=${origin.lat}&from_lng=${origin.lng}`
-        );
+        const route = await fetchBranchRoute(origin, branch);
+        if (route.distance_km != null) branch.distanceKm = Number(route.distance_km);
+        if (route.duration_minutes != null) branch.durationMin = Number(route.duration_minutes);
+        renderBranchInfoCard(branch);
+        updateSummary();
+        drawRouteOnBookingMap(route, origin, branch, { fitBounds: true });
         body.innerHTML = bookingRouteMarkup(branch, route, origin);
-        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("booking-map")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (error) {
         body.innerHTML = `<div class="reviews-empty">${escapeBookingHtml(
             error.message || "Không tính được lộ trình."
@@ -1266,16 +1575,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const user = requireAuth("CUSTOMER");
     if (!user) return;
 
-    // 2. Khởi tạo header
+    // 2. Khởi tạo header & gắn sẵn sự kiện form ngay từ đầu
     initUserHeader(user);
+    initDateTimeSection();
+    initGuestPicker();
 
     // 3. Load danh sách chi nhánh thật từ backend / localStorage / seed
     await loadBranchesData();
 
     // 4. Khởi tạo bản đồ và hiển thị toàn bộ chi nhánh hiện có
-    initBookingMap();
-    renderMapMarkers(currentBranches, false);
-    fitAllBranchesOnMap(currentBranches);
+    try {
+        initBookingMap();
+        renderMapMarkers(currentBranches, false);
+        fitAllBranchesOnMap(currentBranches);
+    } catch (err) {
+        console.warn("[book] Lỗi khởi tạo bản đồ:", err);
+    }
     setMapStatus("Nhập địa chỉ hoặc lấy vị trí hiện tại để tìm 5 chi nhánh gần nhất");
 
     // Danh sách Top 5 để trống kèm hướng dẫn cho tới khi có vị trí
@@ -1300,10 +1615,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (routeParams.get("route") === "1") {
         void showRequestedRoute(routeParams);
     }
-
-    // 5. Khởi tạo chọn ngày giờ và số khách
-    initDateTimeSection();
-    initGuestPicker();
 
     // 6. Nút lấy địa chỉ + tìm 5 chi nhánh gần nhất
     initAddressTools(user);
@@ -1478,15 +1789,34 @@ document.addEventListener("DOMContentLoaded", async () => {
      * Tính khoảng cách từ (lat,lng) tới toàn bộ chi nhánh, vẽ Top 5 lên bản đồ
      * và render danh sách bên phải.
      */
-    async function showNearestBranches(lat, lng, label) {
+    async function showNearestBranches(lat, lng, label, { keepSelected = false } = {}) {
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
             throw new Error("Toạ độ không hợp lệ.");
         }
         if (!currentBranches.length) await loadBranchesData();
 
+        const previouslySelected = bookingState.selectedBranch;
         bookingState.userLat = lat;
         bookingState.userLng = lng;
-        computeBranchDistances(lat, lng);
+        bookingState.userManualOrigin = false;
+
+        try {
+            const nearby = await api.get(`/customer/branches/nearest?lat=${lat}&lng=${lng}&limit=1500`);
+            if (Array.isArray(nearby) && nearby.length > 0) {
+                const byId = new Map(nearby.map((n) => [Number(n.id), n]));
+                currentBranches.forEach((b) => {
+                    const hit = byId.get(Number(b.id));
+                    if (hit) {
+                        b.distanceKm = Number(hit.distance_km);
+                        b.durationMin = Number(hit.estimated_time_minutes);
+                    }
+                });
+            } else {
+                computeBranchDistances(lat, lng);
+            }
+        } catch {
+            computeBranchDistances(lat, lng);
+        }
 
         const top5 = getTop5Branches();
         if (!top5.length) {
@@ -1494,15 +1824,36 @@ document.addEventListener("DOMContentLoaded", async () => {
             return [];
         }
 
+        const preferred =
+            keepSelected && previouslySelected
+                ? previouslySelected
+                : previouslySelected && top5.some((b) => b.id === previouslySelected.id)
+                  ? previouslySelected
+                  : top5[0];
+
+        const mapBranches = [...top5];
+        if (preferred && !mapBranches.some((b) => Number(b.id) === Number(preferred.id))) {
+            mapBranches.push(preferred);
+        }
+
+        bookingState.selectedBranch = preferred;
         renderTop5Branches(top5);
-        renderMapMarkers(top5, true); // 5 marker đánh số 1..5
-        fitAllBranchesOnMap(top5);
-        setMapStatus(`Đã tìm thấy ${top5.length} chi nhánh gần ${label}`);
-        showToast(`Đã hiển thị ${top5.length} chi nhánh gần nhất trên bản đồ.`, "success");
+        renderMapMarkers(mapBranches, true); // 5 marker đánh số 1..5 + quán đang chọn
+        fitAllBranchesOnMap(mapBranches);
+
+        selectBranch(preferred, { silent: true, fitRoute: true });
+
+        if (keepSelected && previouslySelected) {
+            setMapStatus(`Đã cập nhật ${label} · Giữ nguyên quán ${preferred.name} & hiển thị 5 quán gần nhất`);
+            showToast(`Đã lấy vị trí và giữ quán ${preferred.name} để vẽ đường đi.`, "success");
+        } else {
+            setMapStatus(`Đã tìm thấy ${top5.length} chi nhánh gần ${label}`);
+            showToast(`Đã hiển thị ${top5.length} chi nhánh gần nhất trên bản đồ.`, "success");
+        }
         return top5;
     }
 
-    /** Địa chỉ -> toạ độ (Nominatim), fallback khớp tên chi nhánh có sẵn. */
+    /** Địa chỉ -> toạ độ (ưu tiên toạ độ/mốc Hà Nội quen thuộc, sau đó Nominatim/Photon). */
     async function resolveAddress(address) {
         // Người dùng có thể đã bấm "Lấy vị trí hiện tại" → ô địa chỉ chứa toạ độ
         const coordMatch = String(address).match(/(-?\d{1,2}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)/);
@@ -1512,6 +1863,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
                 return { lat, lng, label: "toạ độ đã nhập" };
             }
+        }
+
+        const normAddr = String(address || "").toLowerCase().trim();
+        if (normAddr === "hồ hoàn kiếm, hà nội" || normAddr === "hoan kiem, ha noi" || normAddr === "hà nội") {
+            return { lat: 21.0285, lng: 105.8542, label: address };
         }
 
         try {
@@ -1524,17 +1880,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             throw err;
         }
     }
+    window._resolveBookingAddress = resolveAddress;
 
     /** Hàm dùng chung cho các nút (và có thể gọi từ ngoài). */
     window.findNearestBranches = async function (input = {}) {
         setLoading(true, "Đang tìm 5 chi nhánh gần nhất...");
+        const opts = { keepSelected: Boolean(input.keepSelected) };
         try {
             if (input.lat != null && input.lng != null) {
-                return await showNearestBranches(Number(input.lat), Number(input.lng), "vị trí của bạn");
+                return await showNearestBranches(Number(input.lat), Number(input.lng), "vị trí của bạn", opts);
             }
             if (input.address) {
                 const point = await resolveAddress(input.address);
-                return await showNearestBranches(point.lat, point.lng, input.address);
+                return await showNearestBranches(point.lat, point.lng, input.address, opts);
             }
             throw new Error("Chưa có địa chỉ hoặc toạ độ.");
         } catch (err) {
@@ -1595,7 +1953,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         if (addressInput) {
                             addressInput.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                         }
-                        await window.findNearestBranches({ lat, lng });
+                        await window.findNearestBranches({ lat, lng, keepSelected: Boolean(bookingState.selectedBranch) });
                         btnGet.disabled = false;
                         btnGet.textContent = originalText;
                     },
@@ -1617,14 +1975,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (btnDefault) {
             btnDefault.addEventListener("click", () => {
                 const saved = localStorage.getItem("tr-default-address") ||
-                    (user && user.address ? String(user.address).trim() : "");
-                if (!saved) {
-                    showToast("Chưa có địa chỉ mặc định. Hãy nhập địa chỉ rồi thử lại.", "danger");
-                    if (addressInput) addressInput.focus();
-                    return;
-                }
+                    (user && user.address ? String(user.address).trim() : "") ||
+                    "Hồ Hoàn Kiếm, Hà Nội";
                 if (addressInput) addressInput.value = saved;
-                window.findNearestBranches({ address: saved });
+                localStorage.setItem("tr-default-address", saved);
+                window.findNearestBranches({ address: saved, keepSelected: Boolean(bookingState.selectedBranch) });
             });
         }
 
@@ -1639,7 +1994,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 localStorage.setItem("tr-default-address", address);
                 setMapStatus("Đang tìm 5 chi nhánh gần nhất...");
-                window.findNearestBranches({ address });
+                window.findNearestBranches({ address, keepSelected: Boolean(bookingState.selectedBranch) });
             });
         }
     }

@@ -24,12 +24,35 @@
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/modern.css">
-    <link rel="stylesheet" href="../css/home.css">
+    <link rel="stylesheet" href="../css/modern.css?v=2">
+    <link rel="stylesheet" href="../css/home.css?v=3">
+    <link rel="stylesheet" href="../css/features.css?v=3">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 
 <body class="app-body home-body">
-    <div class="home-shell">
+    <div class="home-shell has-culinary-ambient">
+        <div class="culinary-ambient home-ambient" aria-hidden="true">
+            <svg class="cvec-item cvec-bowl" viewBox="0 0 120 120" fill="none">
+                <path class="steam-wisp w1" d="M44 38 C40 28, 50 22, 46 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="steam-wisp w2" d="M60 36 C56 26, 66 20, 62 10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="steam-wisp w3" d="M76 38 C72 28, 82 22, 78 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M26 58 L98 40 M28 65 L100 50" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+                <path d="M22 64 C22 92, 98 92, 98 64 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M40 94 H80" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+            <svg class="cvec-item cvec-anise" viewBox="0 0 90 90" fill="none">
+                <g transform="translate(45 45)">
+                    <path d="M0 -30 C6 -14, 14 -6, 30 0 C14 6, 6 14, 0 30 C-6 14, -14 6, -30 0 C-14 -6, -6 -14, 0 -30 Z" fill="var(--brand-accent-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                    <circle cx="0" cy="0" r="5" fill="currentColor"/>
+                </g>
+            </svg>
+            <svg class="cvec-item cvec-herb" viewBox="0 0 80 80" fill="none">
+                <path d="M18 62 C18 32, 42 16, 66 14 C64 40, 48 62, 18 62 Z" fill="var(--tr-success-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M18 62 C34 46, 48 32, 64 16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+        </div>
         <header class="home-header">
             <a class="logo home-logo" href="../index.html" aria-label="Restaurant Booking">
                 <span class="logo-mark" aria-hidden="true">
@@ -53,8 +76,8 @@
             <!-- HERO -->
             <section class="home-hero" aria-labelledby="home-hero-title">
                 <div class="home-hero-copy">
-                    <p class="home-eyebrow">30+ chi nhánh tại Hà Nội</p>
-                    <h1 id="home-hero-title">Tối nay ăn gì?<br><span>Đặt bàn trong <span class="speed-word" data-text="60 giây">60 giây</span>.</span></h1>
+                    <p class="home-eyebrow">200+ chi nhánh tại Hà Nội</p>
+                    <h1 id="home-hero-title">Tối nay ăn gì?<br><span>Đặt bàn trong <span class="speed-word-wrap"><span class="speed-word" data-text="60 giây">60 giây</span><svg class="noodle-underline" viewBox="0 0 180 14" fill="none" aria-hidden="true"><path d="M3 8 C28 2, 48 13, 74 7 C100 1, 124 12, 150 6 C162 3, 171 6, 177 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>.</span></h1>
                     <p class="home-lead">
                         Chọn nhà hàng theo món ăn, khu vực và đánh giá thật của khách hàng. Giữ bàn trực tuyến,
                         nhận xác nhận từ nhà hàng và không phải xếp hàng chờ đợi.
@@ -69,7 +92,7 @@
 
                     <div class="home-hero-stats">
                         <div>
-                            <strong data-count="30" data-suffix="+">0</strong>
+                            <strong data-count="200" data-suffix="+">0</strong>
                             <span>Chi nhánh đối tác</span>
                         </div>
                         <div>
@@ -103,40 +126,117 @@
                             <span>từ khách đã đặt bàn</span>
                         </div>
                     </div>
+                    <!-- Medallion 1: Steaming Pho Bowl -->
+                    <div class="hero-vec-badge vec-pho" aria-hidden="true">
+                        <svg viewBox="0 0 56 56" fill="none">
+                            <path class="steam-wisp w1" d="M20 18 C18 13, 22 10, 20 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path class="steam-wisp w2" d="M28 16 C26 11, 30 8, 28 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path class="steam-wisp w3" d="M36 18 C34 13, 38 10, 36 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M12 27 L46 19 M13 31 L47 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+                            <path d="M10 30 C10 44, 46 44, 46 30 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                            <path d="M20 46 H36" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                        </svg>
+                        <span>Hương vị Hà Nội</span>
+                    </div>
+                    <!-- Medallion 2: Lifting Cloche & Aroma Sparkles -->
+                    <div class="hero-vec-badge vec-cloche" aria-hidden="true">
+                        <svg viewBox="0 0 56 56" fill="none">
+                            <path class="sparkle-star s1" d="M14 14 L15.5 18 L19.5 19.5 L15.5 21 L14 25 L12.5 21 L8.5 19.5 L12.5 18 Z" fill="var(--brand-accent)"/>
+                            <path class="sparkle-star s2" d="M43 12 L44 15 L47 16 L44 17 L43 20 L42 17 L39 16 L42 15 Z" fill="var(--brand)"/>
+                            <g class="cloche-lid">
+                                <circle cx="28" cy="18" r="2.8" fill="currentColor"/>
+                                <path d="M11 36 C11 23, 45 23, 45 36 Z" fill="var(--brand-accent-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                            </g>
+                            <path d="M8 40 H48" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                        <span>Phục vụ nóng hổi</span>
+                    </div>
                 </div>
             </section>
 
             <!-- VOUCHER -->
             <section class="promo-rail" aria-label="Khuyến mãi hôm nay">
-                <article class="promo-card">
+                <article class="promo-card" data-voucher="DINNER15" tabindex="0" role="button">
                     <div class="promo-emoji" aria-hidden="true">🎁</div>
                     <div>
-                        <strong>Giảm 15% món chính</strong>
+                        <strong>Giảm 15% món đặt trước</strong>
                         <span>Áp dụng khi đặt bàn trước 18:00</span>
+                        <span class="promo-code-chip">Mã: DINNER15 · Lấy mã</span>
                     </div>
                 </article>
-                <article class="promo-card">
+                <article class="promo-card" data-voucher="DESSERT4" tabindex="0" role="button">
                     <div class="promo-emoji" aria-hidden="true">🍰</div>
                     <div>
                         <strong>Tặng tráng miệng</strong>
                         <span>Cho bàn từ 4 khách trở lên</span>
+                        <span class="promo-code-chip">Mã: DESSERT4 · Lấy mã</span>
                     </div>
                 </article>
-                <article class="promo-card">
+                <article class="promo-card" data-voucher="HAPPYHOUR" tabindex="0" role="button">
                     <div class="promo-emoji" aria-hidden="true">⏰</div>
                     <div>
                         <strong>Happy Hour 17–19h</strong>
                         <span>Đồ uống 1+1 tại quầy bar</span>
+                        <span class="promo-code-chip">Mã: HAPPYHOUR · Lấy mã</span>
                     </div>
                 </article>
-                <article class="promo-card">
+                <article class="promo-card" data-voucher="PARTYFREE" tabindex="0" role="button">
                     <div class="promo-emoji" aria-hidden="true">🎂</div>
                     <div>
                         <strong>Miễn phí giữ bàn tiệc</strong>
-                        <span>Trang trí bàn sinh nhật theo yêu cầu</span>
+                        <span>Trang trí bàn sinh nhật (nhóm 6+)</span>
+                        <span class="promo-code-chip">Mã: PARTYFREE · Lấy mã</span>
                     </div>
                 </article>
             </section>
+
+            <!-- #5 SMART CONCIERGE -->
+            <section class="home-section" id="concierge-section" aria-labelledby="concierge-heading" style="padding-bottom:0;">
+                <div class="concierge-card">
+                    <div class="concierge-head">
+                        <h2 id="concierge-heading" class="concierge-title">✨ Trợ lý tìm quán thông minh</h2>
+                    </div>
+                    <form id="concierge-form" class="concierge-form">
+                        <input id="concierge-input" class="concierge-input" type="text"
+                            placeholder="VD: Tìm quán lẩu cho 6 người cách Bách Khoa dưới 3km, trên 4.2 sao...">
+                        <button type="submit" class="btn-primary">Gợi ý ngay</button>
+                    </form>
+                    <div class="concierge-examples">
+                        <button type="button" class="concierge-prompt-btn" data-prompt="Tìm quán lẩu cho 6 người cách Bách Khoa dưới 3km, trên 4.2 sao">🍲 Lẩu cách Bách Khoa &lt;3km</button>
+                        <button type="button" class="concierge-prompt-btn" data-prompt="Quán sushi Nhật gần Ba Đình đi xe dưới 12 phút">🍣 Sushi Ba Đình &lt;12 phút</button>
+                        <button type="button" class="concierge-prompt-btn" data-prompt="Pizza hoặc steak hẹn hò 2 người quanh Hoàn Kiếm">🍕 Pizza hẹn hò Hoàn Kiếm</button>
+                        <button type="button" class="concierge-prompt-btn" data-prompt="Nhà hàng món chay ngon nhất gần Hồ Tây">🥗 Món chay Hồ Tây</button>
+                    </div>
+                    <div id="concierge-output" hidden></div>
+                </div>
+            </section>
+
+            <!-- DẢI HỌA TIẾT ẨM THỰC -->
+            <div class="culinary-divider" aria-hidden="true">
+                <span class="culinary-divider-line"></span>
+                <div class="culinary-divider-icons">
+                    <!-- Fork & Knife -->
+                    <svg class="divider-vec" viewBox="0 0 28 28" fill="none">
+                        <path d="M8 4 V11 C8 13, 12 13, 12 11 V4 M10 4 V24 M19 4 V24 M19 4 C22 7, 22 12, 19 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <!-- Simmering Hotpot -->
+                    <svg class="divider-vec is-accent" viewBox="0 0 28 28" fill="none">
+                        <path class="steam-wisp w1" d="M11 8 C10 6, 12 4, 11 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        <path class="steam-wisp w2" d="M17 8 C16 6, 18 4, 17 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M6 13 H22 C22 19, 19 22, 14 22 C9 22, 6 19, 6 13 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M4 13 H6 M22 13 H24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <!-- Star Anise -->
+                    <svg class="divider-vec spin-slow" viewBox="0 0 28 28" fill="none">
+                        <path d="M14 3 L16.5 11.5 L25 14 L16.5 16.5 L14 25 L11.5 16.5 L3 14 L11.5 11.5 Z" fill="var(--brand-accent-soft)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                    </svg>
+                    <!-- Wine Glass -->
+                    <svg class="divider-vec" viewBox="0 0 28 28" fill="none">
+                        <path d="M9 5 H19 L18 12 C17.5 15, 10.5 15, 10 12 Z M14 14.5 V23 M10 23 H18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <span class="culinary-divider-line"></span>
+            </div>
 
             <!-- DANH SÁCH NHÀ HÀNG -->
             <section class="home-section" id="restaurants" aria-labelledby="featured-heading">
@@ -144,9 +244,49 @@
                     <div>
                         <p class="section-eyebrow">Khám phá</p>
                         <h2 id="featured-heading">Nhà hàng nổi bật</h2>
-                        <p class="section-sub">Thẻ nhà hàng kèm ảnh thực tế, điểm đánh giá từ Foody và ưu đãi đang chạy.</p>
+                        <p class="section-sub">Thẻ nhà hàng kèm ảnh thực tế trực tuyến từ Google Maps, điểm đánh giá từ Foody &amp; Google Maps và ưu đãi đang chạy.</p>
                     </div>
                     <div id="home-filters" class="filter-chips" role="tablist" aria-label="Lọc theo loại món"></div>
+                </div>
+
+                <!-- #6 Lọc thời gian di chuyển Dijkstra + #6 Bản đồ nhiệt + #8 Yêu thích & Bình chọn nhóm -->
+                <div class="discovery-pro-bar" id="discovery-pro-bar">
+                    <div class="discovery-pro-group" role="group" aria-label="Lọc theo thời gian di chuyển">
+                        <select id="drive-origin-select" class="pro-select" aria-label="Điểm xuất phát">
+                            <option value="21.0285,105.8542">📍 Từ: Hồ Hoàn Kiếm</option>
+                            <option value="21.0048,105.8432">📍 Từ: ĐH Bách Khoa</option>
+                            <option value="21.0362,105.7906">📍 Từ: Cầu Giấy</option>
+                            <option value="21.0585,105.8226">📍 Từ: Hồ Tây</option>
+                            <option value="geo">🎯 Vị trí hiện tại</option>
+                        </select>
+                        <button type="button" class="pro-pill-btn active" data-drive-min="0">Mọi khoảng cách</button>
+                        <button type="button" class="pro-pill-btn" data-drive-min="5">🛵 ≤ 5 phút</button>
+                        <button type="button" class="pro-pill-btn" data-drive-min="10">🛵 ≤ 10 phút</button>
+                        <button type="button" class="pro-pill-btn" data-drive-min="15">🛵 ≤ 15 phút</button>
+                        <button type="button" class="pro-pill-btn" data-drive-min="25">🛵 ≤ 25 phút</button>
+                    </div>
+                    <div class="discovery-pro-group">
+                        <button type="button" id="btn-filter-favorites" class="pro-pill-btn">♥ Đã lưu (<span id="fav-count-pill">0</span>)</button>
+                        <select id="fav-collection-select" class="pro-select" hidden aria-label="Chọn bộ sưu tập">
+                            <option value="ALL">Tất cả bộ sưu tập</option>
+                        </select>
+                        <button type="button" id="btn-open-poll-builder" class="pro-pill-btn">🗳 Bình chọn nhóm (<span id="poll-pick-count">0</span>)</button>
+                        <button type="button" id="btn-toggle-heatmap" class="pro-pill-btn">🔥 Bản đồ xu hướng</button>
+                    </div>
+                </div>
+
+                <div id="home-heatmap-wrap" class="home-heatmap-wrap" hidden>
+                    <div class="home-heatmap-bar">
+                        <div>
+                            <strong>🔥 Bản đồ xu hướng ẩm thực Hà Nội</strong>
+                            <span id="trend-map-status" style="margin-left:8px;font-size:0.78rem;color:var(--muted);"></span>
+                        </div>
+                        <span class="heatmap-legend">
+                            <span>Phóng to để xem tất cả · Thu nhỏ chỉ hiện quán nổi bật</span>
+                            <span class="heatmap-gradient"></span>
+                        </span>
+                    </div>
+                    <div id="home-heatmap-canvas-map"></div>
                 </div>
 
                 <div id="restaurant-grid" class="restaurant-grid" aria-live="polite"></div>
@@ -266,10 +406,86 @@
         </div>
     </div>
 
+    <!-- Modal hàng chờ thông minh (#7) -->
+    <div id="waitlist-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="waitlist-modal-title">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3 id="waitlist-modal-title" class="modal-title">🔔 Đăng ký Hàng chờ thông minh</h3>
+                <button type="button" id="waitlist-modal-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
+            </div>
+            <form id="waitlist-form" class="modal-body">
+                <p id="waitlist-branch-label" style="margin-top:0;font-weight:700;"></p>
+                <div class="form-group">
+                    <label for="wl-guests">Số khách</label>
+                    <input id="wl-guests" type="number" min="1" max="30" value="2" class="branch-search-input">
+                </div>
+                <div class="form-group">
+                    <label for="wl-time">Thời gian mong muốn</label>
+                    <input id="wl-time" type="datetime-local" class="branch-search-input">
+                </div>
+                <div class="form-group">
+                    <label for="wl-phone">Số điện thoại nhận báo</label>
+                    <input id="wl-phone" type="tel" class="branch-search-input" placeholder="0901 234 567">
+                </div>
+                <div class="form-group">
+                    <label for="wl-note">Ghi chú thêm</label>
+                    <input id="wl-note" type="text" class="branch-search-input" placeholder="VD: Ưu tiên bàn gần cửa sổ">
+                </div>
+                <div class="modal-foot" style="padding:12px 0 0;">
+                    <button type="button" id="waitlist-cancel-btn" class="btn-ghost">Đóng</button>
+                    <button type="submit" class="btn-primary">Nhận thông báo khi có bàn</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Bộ sưu tập Yêu thích (#8) -->
+    <div id="fav-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="fav-modal-title">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3 id="fav-modal-title" class="modal-title">♥ Lưu vào Bộ sưu tập</h3>
+                <button type="button" id="fav-modal-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="fav-branch-title" style="margin-top:0;font-weight:700;"></p>
+                <div class="voucher-chips-row" id="fav-collection-chips">
+                    <button type="button" class="voucher-chip-btn" data-col="Hẹn hò kỷ niệm">💕 Hẹn hò kỷ niệm</button>
+                    <button type="button" class="voucher-chip-btn" data-col="Liên hoan công ty">🍻 Liên hoan công ty</button>
+                    <button type="button" class="voucher-chip-btn" data-col="Ăn chay rằm">🥗 Ăn chay rằm</button>
+                    <button type="button" class="voucher-chip-btn" data-col="Quán ruột Hà Nội">⭐ Quán ruột Hà Nội</button>
+                </div>
+                <div class="form-group">
+                    <label for="fav-custom-col">Hoặc tên bộ sưu tập riêng</label>
+                    <input id="fav-custom-col" type="text" class="branch-search-input" value="Quán ruột Hà Nội">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" id="fav-remove-btn" class="btn-danger" hidden>Bỏ lưu</button>
+                <button type="button" id="fav-save-btn" class="btn-primary">Lưu vào bộ sưu tập</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Bình chọn nhóm (#8) -->
+    <div id="poll-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="poll-modal-title">
+        <div class="modal-window large">
+            <div class="modal-head">
+                <h3 id="poll-modal-title" class="modal-title">🗳 Bình chọn quán ăn cho nhóm bạn</h3>
+                <button type="button" id="poll-modal-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
+            </div>
+            <div id="poll-modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <div id="toast-host" style="position:fixed; right:20px; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:8px;"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js"></script>
+    <script src="../js/api.js?v=2"></script>
     <script src="../js/motion.js"></script>
-    <script src="../js/home.js?v=3"></script>
+    <script src="../js/home.js?v=10"></script>
+    <script src="../js/features-home.js?v=3"></script>
     <script src="../js/theme.js"></script>
 </body>
 

@@ -10,12 +10,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Playwrite+VN:wght@400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/modern.css">
+    <link rel="stylesheet" href="css/modern.css?v=3">
 </head>
 
 <body>
 
-    <div class="page">
+    <div class="page has-culinary-ambient">
+        <!-- Ambient culinary line-art vectors -->
+        <div class="culinary-ambient" aria-hidden="true">
+            <!-- Steaming Pho Bowl & Chopsticks -->
+            <svg class="cvec-item cvec-bowl" viewBox="0 0 120 120" fill="none">
+                <path class="steam-wisp w1" d="M44 38 C40 28, 50 22, 46 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="steam-wisp w2" d="M60 36 C56 26, 66 20, 62 10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="steam-wisp w3" d="M76 38 C72 28, 82 22, 78 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M26 58 L98 40 M28 65 L100 50" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+                <path d="M22 64 C22 92, 98 92, 98 64 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M40 94 H80" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M36 72 C48 79, 72 79, 84 72" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+            </svg>
+            <!-- Star Anise & Herb Leaf -->
+            <svg class="cvec-item cvec-anise" viewBox="0 0 90 90" fill="none">
+                <g transform="translate(45 45)">
+                    <path d="M0 -30 C6 -14, 14 -6, 30 0 C14 6, 6 14, 0 30 C-6 14, -14 6, -30 0 C-14 -6, -6 -14, 0 -30 Z" fill="var(--brand-accent-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M-21 -21 C-8 -12, 8 -12, 21 -21 C12 -8, 12 8, 21 21 C8 12, -8 12, -21 21 C-12 8, -12 -8, -21 -21 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity="0.6"/>
+                    <circle cx="0" cy="0" r="5" fill="currentColor"/>
+                </g>
+            </svg>
+            <!-- Fresh Herb Leaf -->
+            <svg class="cvec-item cvec-herb" viewBox="0 0 80 80" fill="none">
+                <path d="M18 62 C18 32, 42 16, 66 14 C64 40, 48 62, 18 62 Z" fill="var(--tr-success-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M18 62 C34 46, 48 32, 64 16 M34 46 L30 34 M46 34 L56 38" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+            <!-- Toasting Wine Glasses -->
+            <svg class="cvec-item cvec-toast" viewBox="0 0 110 100" fill="none">
+                <g transform="rotate(-10 38 55)">
+                    <path d="M24 22 H52 L48 46 C46 56, 30 56, 28 46 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M38 54 V80 M28 80 H48" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <g transform="rotate(10 72 55)">
+                    <path d="M58 22 H86 L82 46 C80 56, 64 56, 62 46 Z" fill="var(--brand-accent-soft)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M72 54 V80 M62 80 H82" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <path class="sparkle-star" d="M55 10 L57 16 L63 18 L57 20 L55 26 L53 20 L47 18 L53 16 Z" fill="currentColor"/>
+            </svg>
+        </div>
         <header class="header">
             <a class="logo" href="index.html" id="site-logo">
                 <span class="logo-mark" aria-hidden="true">
@@ -47,7 +85,7 @@
                     </div>
                     <div class="hero-stats">
                         <div class="hero-stat">
-                            <strong data-count="30" data-suffix="+">0</strong>
+                            <strong data-count="200" data-suffix="+">0</strong>
                             <span>Chi nhánh tại Hà Nội</span>
                         </div>
                         <div class="hero-stat">
@@ -72,18 +110,31 @@
                         <strong>4.9/5</strong>
                         <span>Khách hàng hài lòng</span>
                     </div>
+                    <div class="culinary-float-pill" aria-hidden="true">
+                        <svg class="mini-cloche-svg" viewBox="0 0 36 32" fill="none">
+                            <path class="steam-wisp w1" d="M13 8 C11 5, 14 3, 13 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <path class="steam-wisp w2" d="M19 7 C17 4, 20 2, 19 0.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <path class="steam-wisp w3" d="M25 8 C23 5, 26 3, 25 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <g class="cloche-lid">
+                                <circle cx="18" cy="11" r="2" fill="currentColor"/>
+                                <path d="M6 23 C6 15, 30 15, 30 23 Z" fill="var(--brand-soft)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                            </g>
+                            <path d="M4 25 H32" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                        </svg>
+                        <span>Ẩm thực Hà Thành</span>
+                    </div>
                 </div>
             </section>
         </main>
 
         <div class="ticker" aria-label="Điểm nổi bật">
             <div class="ticker-track">
-                <span class="ticker-item"><strong>30+</strong> chi nhánh tại Hà Nội</span>
+                <span class="ticker-item"><strong>200+</strong> chi nhánh tại Hà Nội</span>
                 <span class="ticker-item"><strong>✓</strong> Xác nhận đặt bàn tức thì</span>
                 <span class="ticker-item"><strong>★ 4.8</strong> điểm hài lòng</span>
                 <span class="ticker-item"><strong>0đ</strong> phí đặt bàn</span>
                 <span class="ticker-item"><strong>24/7</strong> hỗ trợ trực tuyến</span>
-                <span class="ticker-item"><strong>30+</strong> chi nhánh tại Hà Nội</span>
+                <span class="ticker-item"><strong>200+</strong> chi nhánh tại Hà Nội</span>
                 <span class="ticker-item"><strong>✓</strong> Xác nhận đặt bàn tức thì</span>
                 <span class="ticker-item"><strong>★ 4.8</strong> điểm hài lòng</span>
                 <span class="ticker-item"><strong>0đ</strong> phí đặt bàn</span>

@@ -224,10 +224,12 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
     user_name = "Khách"
     user_phone = None
     user_address = None
+    loyalty_points = 120
     if current_user.role == models.UserRole.CUSTOMER and current_user.customer_profile:
         user_name = current_user.customer_profile.full_name
         user_phone = current_user.customer_profile.phone
         user_address = current_user.customer_profile.address
+        loyalty_points = int(getattr(current_user.customer_profile, "loyalty_points", 120) or 120)
     elif current_user.role == models.UserRole.RESTAURANT_OWNER and current_user.restaurant_profile:
         user_name = current_user.restaurant_profile.name
         user_phone = current_user.restaurant_profile.phone if hasattr(current_user.restaurant_profile, 'phone') else None
@@ -241,7 +243,8 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
         "created_at": current_user.created_at,
         "name": user_name,
         "phone": user_phone,
-        "address": user_address
+        "address": user_address,
+        "loyalty_points": loyalty_points,
     }
 
 @router.put("/me")

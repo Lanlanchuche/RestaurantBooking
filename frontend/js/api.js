@@ -1,5 +1,37 @@
-const API_BASE = "http://127.0.0.1:8000";
-const WS_BASE = "ws://127.0.0.1:8000";
+const RENDER_BACKEND_URL = "https://restaurantbooking-dpcz.onrender.com";
+
+function resolveBackendOrigin() {
+    if (typeof window === "undefined" || !window.location) {
+        return "http://127.0.0.1:8000";
+    }
+    if (window.TR_API_BASE) {
+        return String(window.TR_API_BASE).replace(/\/+$/, "");
+    }
+    const { protocol, hostname, port, origin } = window.location;
+    if (protocol === "file:" || !hostname) {
+        return "http://127.0.0.1:8000";
+    }
+    if (
+        hostname === "localhost" ||
+        hostname === "127.0.0.1" ||
+        hostname.startsWith("192.168.")
+    ) {
+        if (port && port !== "8000") {
+            return `${protocol}//${hostname}:8000`;
+        }
+        return origin;
+    }
+    if (
+        hostname.endsWith(".onrender.com") ||
+        hostname.endsWith(".trycloudflare.com")
+    ) {
+        return origin;
+    }
+    return RENDER_BACKEND_URL;
+}
+
+const API_BASE = resolveBackendOrigin();
+const WS_BASE = API_BASE.replace(/^https:\/\//i, "wss://").replace(/^http:\/\//i, "ws://");
 
 // Toàn bộ endpoint của backend nằm dưới tiền tố /api.
 const API_PREFIX = "/api";

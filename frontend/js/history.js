@@ -42,6 +42,13 @@ async function loadReservationsFromApi() {
                 raw_time: item.reservation_time,
                 guest_count: item.guest_count,
                 table_number: item.table_number,
+                seating_area: item.seating_area,
+                checkin_code: item.checkin_code,
+                pre_ordered_dishes: item.pre_ordered_dishes || [],
+                voucher_code: item.voucher_code,
+                discount_amount: item.discount_amount || 0,
+                estimated_total: item.estimated_total || 0,
+                deposit_amount: item.deposit_amount || 0,
                 customer_name: item.customer?.full_name,
                 customer_phone: item.customer?.phone,
                 status: item.status,
@@ -100,6 +107,8 @@ function getStatusBadgeHtml(status) {
             return `<span class="status-badge confirmed">✓ Đã xác nhận</span>`;
         case "REJECTED":
             return `<span class="status-badge rejected">✕ Từ chối</span>`;
+        case "COMPLETED":
+            return `<span class="status-badge confirmed">🏁 Đã check-in</span>`;
         case "CANCELLED":
             return `<span class="status-badge cancelled">⊘ Đã hủy</span>`;
         default:
@@ -201,6 +210,16 @@ function renderReservationsList() {
                     <div class="res-info-val" style="color:var(--wine);">${dishesText}</div>
                 </div>
                 ` : ""}
+                ${res.voucher_code ? `
+                <div class="res-info-item" style="grid-column: 1 / -1;">
+                    <div class="res-info-label">🎟 Ưu đãi &amp; Chi phí dự kiến</div>
+                    <div class="res-info-val" style="color:#2e7d32;">
+                        Mã <strong>${res.voucher_code}</strong> (-${Number(res.discount_amount || 0).toLocaleString("vi-VN")}đ)
+                        ${Number(res.estimated_total) > 0 ? ` · Dự kiến: ${Number(res.estimated_total).toLocaleString("vi-VN")}đ` : ""}
+                        ${Number(res.deposit_amount) > 0 ? ` · Cọc: ${Number(res.deposit_amount).toLocaleString("vi-VN")}đ` : ""}
+                    </div>
+                </div>
+                ` : ""}
                 ${res.special_requests ? `
                 <div class="res-info-item" style="grid-column: 1 / -1;">
                     <div class="res-info-label">📝 Yêu cầu đặc biệt</div>
@@ -212,9 +231,12 @@ function renderReservationsList() {
             <div class="res-card-footer">
                 <div class="res-rule-note">
                     <span>🛡</span>
-                    <span>Quy tắc 24h: Hủy miễn phí trước giờ đặt 24 tiếng</span>
+                    <span>Mã check-in: <strong>${res.checkin_code || `TR-${String(res.id).padStart(6, "0")}`}</strong> · Quy tắc hủy miễn phí trước 24h</span>
                 </div>
-                <div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    ${(res.status === "CONFIRMED" || res.status === "PENDING") ? `
+                        <button type="button" class="btn-mini-outline btn-show-qr" data-id="${res.id}">🎫 Vé QR &amp; Lịch</button>
+                    ` : ""}
                     ${canCancel ? `
                         <button type="button" class="btn-danger btn-cancel-res" data-id="${res.id}" style="padding:7px 18px; font-size:0.86rem;">
                             Hủy đặt bàn
@@ -225,6 +247,14 @@ function renderReservationsList() {
         `;
 
         container.appendChild(item);
+    });
+
+    // Gắn sự kiện nút Vé QR & Lịch
+    container.querySelectorAll(".btn-show-qr").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const res = reservations.find((r) => String(r.id) === String(btn.dataset.id));
+            if (res) openHistoryQrModal(res);
+        });
     });
 
     // Gắn sự kiện nút Hủy đặt bàn
@@ -264,9 +294,107 @@ async function handleCancel(id) {
     }
 }
 
+async function openHistoryQrModal(res) {
+    const modal = document.getElementById("history-qr-modal");
+    const branchEl = document.getElementById("history-qr-branch");
+    const box = document.getElementById("history-qr-box");
+    const gcal = document.getElementById("history-gcal-link");
+    const ics = document.getElementById("history-ics-link");
+    if (!modal || !box) return;
+
+    const code = res.checkin_code || `TR-${String(res.id).padStart(6, "0")}`;
+    if (branchEl) branchEl.textContent = `${res.restaurant_name || res.branch_name} · ${res.reservation_time}`;
+    if (window.TRQr) {
+        window.TRQr.renderQrBox(
+            box,
+            JSON.stringify({ code, id: res.id, branch: res.branch_name || "" }),
+            `Mã check-in: ${code}`
+        );
+        if (gcal) {
+            gcal.href = window.TRQr.googleCalendarUrl({
+                title: `Đặt bàn tại ${res.restaurant_name || res.branch_name || "TableReserve"} (${code})`,
+                startIso: res.raw_time,
+                location: res.branch_address || "",
+                details: `Mã Check-in: ${code} • ${res.guest_count || 2} khách`,
+            });
+        }
+        if (ics && typeof res.id === "number") {
+            ics.hidden = false;
+            ics.href = window.TRQr.icsDownloadUrl(res.id, code);
+        } else if (ics) {
+            ics.hidden = true;
+        }
+    }
+    modal.hidden = false;
+}
+
+async function loadMyWaitlist() {
+    const sec = document.getElementById("my-waitlist-section");
+    if (!sec) return;
+    try {
+        const list = await api.get("/customer/waitlist");
+        if (!Array.isArray(list) || !list.length) {
+            sec.hidden = true;
+            return;
+        }
+        sec.hidden = false;
+        sec.innerHTML = `
+            <div class="feature-subpanel" style="margin-top:0;">
+                <div class="feature-subpanel-head">
+                    <h3 class="feature-subpanel-title">🔔 Hàng chờ thông minh của bạn (${list.length})</h3>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${list.map((w) => {
+                        const ready = w.status === "NOTIFIED" || Number(w.available_tables) > 0;
+                        return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid ${ready ? "#2e7d32" : "var(--line)"};">
+                            <div>
+                                <strong>${w.branch_name}</strong> (${w.guest_count} khách)
+                                <div style="font-size:0.8rem;color:${ready ? "#2e7d32" : "var(--muted)"};">
+                                    ${ready ? "⚡ Đã có bàn trống! Có thể nhận bàn ngay." : "⏳ Đang chờ bàn trống — sẽ báo tức thì khi có khách huỷ."}
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:8px;">
+                                ${ready ? `<button type="button" class="btn-primary btn-claim-wl" data-wl-id="${w.id}" style="padding:6px 14px;font-size:0.82rem;">Nhận bàn ngay</button>` : ""}
+                                <button type="button" class="btn-mini-outline btn-cancel-wl" data-wl-id="${w.id}">Rời hàng chờ</button>
+                            </div>
+                        </div>`;
+                    }).join("")}
+                </div>
+            </div>
+        `;
+        sec.querySelectorAll(".btn-claim-wl").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                try {
+                    await api.post(`/customer/waitlist/${btn.dataset.wlId}/claim`, {});
+                    showToast("Đã giữ bàn từ hàng chờ thành công!", "success");
+                    await loadMyWaitlist();
+                    await loadReservationsFromApi();
+                    updateStats(reservations);
+                    renderReservationsList();
+                } catch (err) {
+                    showToast(err.message || "Không nhận được bàn.", "danger");
+                }
+            });
+        });
+        sec.querySelectorAll(".btn-cancel-wl").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                await api.delete(`/customer/waitlist/${btn.dataset.wlId}`);
+                await loadMyWaitlist();
+                showToast("Đã rời khỏi hàng chờ.", "info");
+            });
+        });
+    } catch {
+        sec.hidden = true;
+    }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
     const user = requireAuth("CUSTOMER");
     if (!user) return;
+
+    document.getElementById("history-qr-close")?.addEventListener("click", () => {
+        document.getElementById("history-qr-modal").hidden = true;
+    });
 
     // Header user display
     const name = displayName(user) || "Khách";
@@ -279,7 +407,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         avatarEl.textContent = initials;
     }
 
-    // Tải dữ liệu đặt bàn
+    // Tải dữ liệu đặt bàn & hàng chờ
+    await loadMyWaitlist();
     await loadReservationsFromApi();
     updateStats(reservations);
     renderReservationsList();

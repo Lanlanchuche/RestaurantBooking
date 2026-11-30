@@ -17,14 +17,18 @@ import math
 from typing import Any
 
 import networkx as nx
-import osmnx as ox
 
-from backend.services.dijkstra_service import _haversine, _load_graph
+from backend.services.dijkstra_service import (
+    _haversine,
+    is_merged_graph_ready,
+    load_graph_for_points,
+    nearest_graph_node,
+)
 
 logger = logging.getLogger(__name__)
 
 AVERAGE_SPEED_KMH = 28.0
-MAX_GRAPH_RADIUS_METERS = 10_000
+MAX_ROUTE_DISTANCE_METERS = 35_000
 
 
 def _bearing_label(lat1: float, lon1: float, lat2: float, lon2: float) -> str:
@@ -117,6 +121,116 @@ def _fallback_route(
     }
 
 
+def _compute_route_from_graph(
+    graph: nx.MultiDiGraph,
+    from_lat: float,
+    from_lng: float,
+    to_lat: float,
+    to_lng: float,
+    straight_m: float,
+) -> dict[str, Any]:
+    """Dựng lộ trình và hình học đường phố thực tế từ đồ thị đã tải."""
+    origin = nearest_graph_node(graph, from_lat, from_lng)
+    target = nearest_graph_node(graph, to_lat, to_lng)
+
+    try:
+        nodes = nx.shortest_path(
+            graph, source=origin, target=target, weight="length", method="dijkstra"
+        )
+    except (nx.NetworkXNoPath, nx.NodeNotFound):
+        working_graph = graph.to_undirected(as_view=True)
+        nodes = nx.shortest_path(
+            working_graph,
+            source=origin,
+            target=target,
+            weight="length",
+            method="dijkstra",
+        )
+
+    geometry: list[list[float]] = []
+    steps: list[dict[str, Any]] = []
+    total_m = 0.0
+
+    for u, v in zip(nodes, nodes[1:]):
+        forward_edges = graph.get_edge_data(u, v)
+        reversed_dir = False
+        if forward_edges:
+            best_edge = min(
+                forward_edges.values(),
+                key=lambda d: float(d.get("length", 1e9) or 1e9),
+            )
+        else:
+            reverse_edges = graph.get_edge_data(v, u) or {}
+            reversed_dir = True
+            best_edge = (
+                min(
+                    reverse_edges.values(),
+                    key=lambda d: float(d.get("length", 1e9) or 1e9),
+                )
+                if reverse_edges
+                else {}
+            )
+
+        length = float(best_edge.get("length", 0.0) or 0.0)
+        total_m += length
+
+        edge_geom = best_edge.get("geometry")
+        if edge_geom is not None and hasattr(edge_geom, "coords"):
+            seg_points = [
+                [round(float(lat_val), 6), round(float(lon_val), 6)]
+                for lon_val, lat_val in edge_geom.coords
+            ]
+            if reversed_dir:
+                seg_points.reverse()
+        else:
+            seg_points = [
+                [round(float(graph.nodes[u]["y"]), 6), round(float(graph.nodes[u]["x"]), 6)],
+                [round(float(graph.nodes[v]["y"]), 6), round(float(graph.nodes[v]["x"]), 6)],
+            ]
+
+        for pt in seg_points:
+            if not geometry or geometry[-1] != pt:
+                geometry.append(pt)
+
+        street = _street_name(graph, u, v) or _street_name(graph, v, u)
+        if not street and length < 30.0 and steps:
+            steps[-1]["distance_m"] = round(steps[-1]["distance_m"] + length)
+            continue
+
+        instruction = (
+            f"Đi theo đường {street}" if street else "Tiếp tục theo tuyến đường"
+        )
+        if steps and steps[-1]["instruction"] == instruction:
+            steps[-1]["distance_m"] = round(steps[-1]["distance_m"] + length)
+        else:
+            steps.append({"instruction": instruction, "distance_m": round(length)})
+
+    if len(geometry) < 2:
+        geometry = [
+            [round(float(graph.nodes[node]["y"]), 6), round(float(graph.nodes[node]["x"]), 6)]
+            for node in nodes
+        ]
+
+    # Rút gọn nhẹ khi lộ trình quá dài nhưng vẫn giữ độ cong thực tế của đường phố.
+    if len(geometry) > 400:
+        step = max(1, len(geometry) // 400)
+        sampled = geometry[::step]
+        if sampled[-1] != geometry[-1]:
+            sampled.append(geometry[-1])
+        geometry = sampled
+
+    if total_m <= 0:
+        total_m = straight_m
+
+    return {
+        "source": "osmnx-dijkstra",
+        "distance_km": round(total_m / 1000.0, 2),
+        "duration_minutes": max(1, round(total_m / 1000.0 / AVERAGE_SPEED_KMH * 60)),
+        "geometry": geometry,
+        "steps": steps[:18],
+    }
+
+
 async def get_route(
     from_lat: float,
     from_lng: float,
@@ -138,71 +252,24 @@ async def get_route(
             "steps": [{"instruction": "Bạn đang ở rất gần nhà hàng", "distance_m": 0}],
         }
 
-    if straight_m > MAX_GRAPH_RADIUS_METERS * 1.8:
+    if straight_m > MAX_ROUTE_DISTANCE_METERS:
         return _fallback_route(from_lat, from_lng, to_lat, to_lng)
 
     try:
-        # Không để request bị treo khi phải tải đồ thị OSM từ Internet.
-        graph = await asyncio.wait_for(
-            asyncio.to_thread(_load_graph, from_lat, from_lng),
-            timeout=12,
+        # Nếu đồ thị đã sẵn trong RAM thì dùng ngay; ngược lại tải không để request treo.
+        if is_merged_graph_ready():
+            graph = load_graph_for_points([(from_lat, from_lng), (to_lat, to_lng)])
+        else:
+            graph = await asyncio.wait_for(
+                asyncio.to_thread(
+                    load_graph_for_points,
+                    [(from_lat, from_lng), (to_lat, to_lng)],
+                ),
+                timeout=12,
+            )
+        return _compute_route_from_graph(
+            graph, from_lat, from_lng, to_lat, to_lng, straight_m
         )
-        origin = ox.distance.nearest_nodes(graph, X=from_lng, Y=from_lat)
-        target = ox.distance.nearest_nodes(graph, X=to_lng, Y=to_lat)
-
-        try:
-            nodes = nx.shortest_path(
-                graph, source=origin, target=target, weight="length", method="dijkstra"
-            )
-            working_graph = graph
-        except (nx.NetworkXNoPath, nx.NodeNotFound):
-            working_graph = graph.to_undirected(as_view=True)
-            nodes = nx.shortest_path(
-                working_graph,
-                source=origin,
-                target=target,
-                weight="length",
-                method="dijkstra",
-            )
-
-        geometry = [
-            [round(float(graph.nodes[node]["y"]), 6), round(float(graph.nodes[node]["x"]), 6)]
-            for node in nodes
-        ]
-
-        steps: list[dict[str, Any]] = []
-        total_m = 0.0
-        for u, v in zip(nodes, nodes[1:]):
-            edge_data = graph.get_edge_data(u, v) or graph.get_edge_data(v, u) or {}
-            length = 0.0
-            for data in edge_data.values():
-                length = float(data.get("length", 0.0) or 0.0)
-                break
-            total_m += length
-            street = _street_name(graph, u, v) or _street_name(graph, v, u)
-            instruction = (
-                f"Đi theo đường {street}" if street else "Tiếp tục theo tuyến đường"
-            )
-            if steps and steps[-1]["instruction"] == instruction:
-                steps[-1]["distance_m"] = round(steps[-1]["distance_m"] + length)
-            else:
-                steps.append({"instruction": instruction, "distance_m": round(length)})
-
-        # Rút gọn lộ trình để payload nhẹ và SVG mượt.
-        if len(geometry) > 160:
-            step = max(1, len(geometry) // 160)
-            geometry = geometry[::step] + [geometry[-1]]
-
-        if total_m <= 0:
-            total_m = straight_m
-
-        return {
-            "source": "osmnx-dijkstra",
-            "distance_km": round(total_m / 1000.0, 2),
-            "duration_minutes": max(1, round(total_m / 1000.0 / AVERAGE_SPEED_KMH * 60)),
-            "geometry": geometry,
-            "steps": steps[:12],
-        }
     except Exception as exc:  # noqa: BLE001 - luôn có lộ trình dự phòng
         logger.warning("Không dựng được lộ trình Dijkstra (%s). Dùng ước lượng.", exc)
         return _fallback_route(from_lat, from_lng, to_lat, to_lng)

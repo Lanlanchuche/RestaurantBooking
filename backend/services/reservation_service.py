@@ -17,6 +17,7 @@ trong cùng một process.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -29,7 +30,10 @@ from backend.models import (
     Reservation,
     ReservationStatus,
     Restaurant,
+    WaitlistEntry,
+    ensure_checkin_code,
 )
+from backend.services import menu_voucher_service
 from backend.services.email_service import email_service
 from backend.services.websocket_manager import manager
 
@@ -259,6 +263,9 @@ async def create_reservation(
     reservation_time: datetime,
     special_request: str | None = None,
     table_number: int | None = None,
+    seating_area: str | None = None,
+    pre_ordered_dishes: list | None = None,
+    voucher_code: str | None = None,
     customer_name: str | None = None,
     customer_phone: str | None = None,
 ) -> Reservation:
@@ -358,6 +365,56 @@ async def create_reservation(
         if customer_phone:
             customer.phone = customer_phone
 
+        # Kiểm tra trùng bàn cụ thể nếu khách đã chọn trên sơ đồ SVG
+        if table_number is not None:
+            table_conflict = (
+                db.query(Reservation)
+                .filter(
+                    Reservation.branch_id == branch_id,
+                    Reservation.table_number == int(table_number),
+                    Reservation.status.in_(
+                        [ReservationStatus.PENDING, ReservationStatus.CONFIRMED]
+                    ),
+                    Reservation.reservation_time >= reservation_time - timedelta(hours=2),
+                    Reservation.reservation_time <= reservation_time + timedelta(hours=2),
+                )
+                .first()
+            )
+            if table_conflict is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Bàn số {table_number} vừa có khách đặt trong khung giờ này, vui lòng chọn bàn khác trên sơ đồ.",
+                )
+
+        # Tính tổng món đặt trước + tiền cọc + kiểm tra voucher + điểm thưởng
+        clean_dishes, subtotal, deposit_amount = menu_voucher_service.compute_preorder_totals(
+            pre_ordered_dishes or [], guest_count
+        )
+        discount_amount = 0
+        applied_voucher = None
+        if voucher_code and voucher_code.strip():
+            v_check = menu_voucher_service.validate_voucher(
+                code=voucher_code,
+                guest_count=guest_count,
+                reservation_time=reservation_time,
+                subtotal=subtotal,
+                customer_points=int(customer.loyalty_points or 0),
+            )
+            if not v_check.get("valid"):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=v_check.get("reason") or "Mã ưu đãi không hợp lệ.",
+                )
+            applied_voucher = v_check["code"]
+            discount_amount = int(v_check["discount_amount"] or 0)
+            pts_cost = int(v_check.get("points_cost") or 0)
+            if pts_cost > 0:
+                customer.loyalty_points = max(0, int(customer.loyalty_points or 0) - pts_cost)
+
+        # Thưởng +15 điểm mỗi lượt đặt bàn
+        customer.loyalty_points = int(customer.loyalty_points or 0) + 15
+        estimated_total = max(0, subtotal - discount_amount)
+
         # -------------------------------------------------
         # 6. Create reservation
         # -------------------------------------------------
@@ -366,6 +423,12 @@ async def create_reservation(
             customer_id=customer_id,
             branch_id=branch_id,
             table_number=table_number,
+            seating_area=seating_area,
+            pre_ordered_dishes_json=json.dumps(clean_dishes, ensure_ascii=False) if clean_dishes else None,
+            voucher_code=applied_voucher,
+            discount_amount=discount_amount,
+            estimated_total=estimated_total,
+            deposit_amount=deposit_amount,
             guest_count=guest_count,
             reservation_time=reservation_time,
             special_request=special_request,
@@ -385,6 +448,8 @@ async def create_reservation(
         # -------------------------------------------------
 
         try:
+            db.flush()
+            reservation.checkin_code = ensure_checkin_code(reservation.id)
             db.commit()
 
             db.refresh(reservation)
@@ -437,6 +502,17 @@ async def create_reservation(
                     {
                         "event": "new_reservation",
                         "data": reservation.id,
+                    },
+                ),
+            )
+            _create_external_task(
+                "broadcast_floor_plan_create",
+                manager.broadcast_to_branch(
+                    int(branch.id),
+                    {
+                        "event": "floor_plan_updated",
+                        "branch_id": int(branch.id),
+                        "available_tables": int(branch.available_tables),
                     },
                 ),
             )
@@ -649,7 +725,19 @@ async def cancel_reservation(
                     notification,
                 ),
             )
+            _create_external_task(
+                "broadcast_floor_plan_cancel",
+                manager.broadcast_to_branch(
+                    int(branch.id),
+                    {
+                        "event": "floor_plan_updated",
+                        "branch_id": int(branch.id),
+                        "available_tables": int(branch.available_tables),
+                    },
+                ),
+            )
 
+        _trigger_waitlist_notification(db, branch)
         return reservation
 
 
@@ -660,6 +748,7 @@ async def cancel_reservation(
 async def confirm_reservation(
     db: Session,
     reservation_id: int,
+    table_number: int | None = None,
 ) -> Reservation:
     """
     Xác nhận reservation PENDING.
@@ -722,10 +811,14 @@ async def confirm_reservation(
             )
 
         # -------------------------------------------------
-        # 5. Change status
+        # 5. Change status & optional table assignment
         # -------------------------------------------------
 
         reservation.status = ReservationStatus.CONFIRMED
+        if table_number is not None:
+            reservation.table_number = int(table_number)
+        if not reservation.checkin_code:
+            reservation.checkin_code = ensure_checkin_code(reservation.id)
 
         # -------------------------------------------------
         # 6. Commit
@@ -941,8 +1034,127 @@ async def reject_reservation(
                     reason,
                 ),
             )
+            _create_external_task(
+                "broadcast_floor_plan_reject",
+                manager.broadcast_to_branch(
+                    int(branch.id),
+                    {
+                        "event": "floor_plan_updated",
+                        "branch_id": int(branch.id),
+                        "available_tables": int(branch.available_tables),
+                    },
+                ),
+            )
 
+        _trigger_waitlist_notification(db, branch)
         return reservation
+
+
+def _trigger_waitlist_notification(db: Session, branch: Branch) -> None:
+    """Thông báo cho khách đầu hàng chờ nếu chi nhánh vừa có thêm bàn trống."""
+    if int(branch.available_tables or 0) <= 0:
+        return
+    entry = (
+        db.query(WaitlistEntry)
+        .options(joinedload(WaitlistEntry.customer).joinedload(Customer.user))
+        .filter(
+            WaitlistEntry.branch_id == branch.id,
+            WaitlistEntry.status == "WAITING",
+        )
+        .order_by(WaitlistEntry.created_at.asc(), WaitlistEntry.id.asc())
+        .first()
+    )
+    if entry is None:
+        return
+    now = _utc_now()
+    entry.status = "NOTIFIED"
+    entry.notified_at = now
+    entry.hold_expires_at = now + timedelta(minutes=10)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        return
+
+    if entry.customer and entry.customer.user_id:
+        _create_external_task(
+            "broadcast_waitlist_ready",
+            manager.broadcast_to_user(
+                int(entry.customer.user_id),
+                {
+                    "event": "waitlist_table_ready",
+                    "waitlist_id": int(entry.id),
+                    "branch_id": int(branch.id),
+                    "branch_name": branch.name,
+                    "hold_minutes": 10,
+                },
+            ),
+        )
+
+
+# =========================================================
+# COMPLETE / CHECK-IN RESERVATION
+# =========================================================
+
+async def complete_reservation(
+    db: Session,
+    reservation_id: int,
+) -> tuple[Reservation, int]:
+    """Chuyển đơn sang COMPLETED (check-in xong bàn), hoàn bàn và cộng điểm thành viên."""
+    reservation = db.query(Reservation).filter(Reservation.id == reservation_id).first()
+    if reservation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đặt bàn.")
+
+    lock = await _get_branch_lock(int(reservation.branch_id))
+    async with lock:
+        reservation = db.query(Reservation).filter(Reservation.id == reservation_id).first()
+        if reservation is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đặt bàn.")
+        if reservation.status not in (ReservationStatus.CONFIRMED, ReservationStatus.PENDING):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Chỉ có thể check-in / hoàn tất đơn đang PENDING hoặc CONFIRMED.",
+            )
+        branch = db.query(Branch).filter(Branch.id == reservation.branch_id).first()
+        customer = db.query(Customer).filter(Customer.id == reservation.customer_id).first()
+
+        reservation.status = ReservationStatus.COMPLETED
+        if not reservation.checkin_code:
+            reservation.checkin_code = ensure_checkin_code(reservation.id)
+        if branch is not None and int(branch.available_tables or 0) < int(branch.total_tables or 0):
+            branch.available_tables += 1
+
+        points_earned = 50 + int(reservation.guest_count or 1) * 10
+        if customer is not None:
+            customer.loyalty_points = int(customer.loyalty_points or 0) + points_earned
+
+        try:
+            db.commit()
+            db.refresh(reservation)
+            if branch is not None:
+                db.refresh(branch)
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Lỗi hệ thống khi check-in hoàn tất đơn.",
+            )
+
+        if branch is not None:
+            _create_external_task(
+                "broadcast_floor_plan_complete",
+                manager.broadcast_to_branch(
+                    int(branch.id),
+                    {
+                        "event": "floor_plan_updated",
+                        "branch_id": int(branch.id),
+                        "available_tables": int(branch.available_tables),
+                    },
+                ),
+            )
+            _trigger_waitlist_notification(db, branch)
+
+        return reservation, points_earned
 
 
 # =========================================================

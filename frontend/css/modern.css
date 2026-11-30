@@ -3554,3 +3554,300 @@ body:has(.landing-dock) {
     .branch-info-grid { grid-template-columns: 1fr; }
     .branch-pill { max-width: none; }
 }
+
+/* --------------------------------------------------------------------------
+   12. Culinary Vector & Motion Accents
+   -------------------------------------------------------------------------- */
+@keyframes steam-rise {
+    0% {
+        opacity: 0;
+        transform: translateY(4px) scaleY(0.92);
+        stroke-dashoffset: 18;
+    }
+    35% {
+        opacity: 0.9;
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-9px) scaleY(1.06);
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes cloche-lift {
+    0%,
+    100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    45% {
+        transform: translateY(-5px) rotate(-3.5deg);
+    }
+}
+
+@keyframes spice-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes culinary-bob {
+    0%,
+    100% {
+        transform: translate3d(calc(var(--mx, 0px) * 0.45), calc(var(--my, 0px) * 0.45), 0) rotate(0deg);
+    }
+    50% {
+        transform: translate3d(calc(var(--mx, 0px) * 0.45), calc(var(--my, 0px) * 0.45 - 10px), 0) rotate(2deg);
+    }
+}
+
+@keyframes leaf-sway {
+    0%,
+    100% {
+        transform: rotate(-4deg) translateY(0);
+    }
+    50% {
+        transform: rotate(5deg) translateY(-6px);
+    }
+}
+
+@keyframes sparkle-pop {
+    0%,
+    100% {
+        opacity: 0.35;
+        transform: scale(0.8);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.18);
+    }
+}
+
+.steam-wisp {
+    stroke-dasharray: 28;
+    animation: steam-rise 2.6s ease-in-out infinite;
+    transform-origin: center;
+}
+.steam-wisp.w2 { animation-delay: -0.85s; }
+.steam-wisp.w3 { animation-delay: -1.7s; }
+
+.cloche-lid {
+    transform-origin: center bottom;
+    animation: cloche-lift 4.2s ease-in-out infinite;
+}
+
+.sparkle-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sparkle-pop 2.4s ease-in-out infinite;
+}
+.sparkle-star.s2 { animation-delay: -1.2s; }
+
+.has-culinary-ambient {
+    position: relative;
+}
+
+.culinary-ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.culinary-ambient ~ * {
+    position: relative;
+    z-index: 1;
+}
+
+.cvec-item {
+    position: absolute;
+    color: var(--brand);
+    opacity: 0.16;
+    filter: drop-shadow(0 8px 16px rgba(179, 38, 30, 0.08));
+}
+
+.cvec-bowl {
+    top: 84px;
+    left: -18px;
+    width: 112px;
+    height: 112px;
+    animation: culinary-bob 7.5s ease-in-out infinite;
+}
+
+.cvec-anise {
+    top: 380px;
+    right: -12px;
+    width: 82px;
+    height: 82px;
+    color: var(--brand-accent);
+    animation: spice-spin 28s linear infinite;
+}
+
+.cvec-herb {
+    top: 230px;
+    left: 28px;
+    width: 64px;
+    height: 64px;
+    color: var(--tr-success);
+    opacity: 0.2;
+    animation: leaf-sway 6s ease-in-out infinite;
+}
+
+.cvec-toast {
+    top: 520px;
+    left: 38%;
+    width: 96px;
+    height: 96px;
+    animation: culinary-bob 8.5s ease-in-out infinite;
+    animation-delay: -2.4s;
+}
+
+.culinary-float-pill {
+    position: absolute;
+    top: 20px;
+    right: -14px;
+    left: auto;
+    bottom: auto;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--brand-deep);
+    font-size: 0.78rem;
+    font-weight: 700;
+    box-shadow: var(--shadow);
+    animation: culinary-bob 6.5s ease-in-out infinite;
+}
+
+.mini-cloche-svg {
+    width: 28px;
+    height: 24px;
+    color: var(--brand);
+}
+
+/* Booking page culinary banner */
+.booking-hero-header.has-culinary-art {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 20px 26px;
+    margin-bottom: 22px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background:
+        radial-gradient(480px 180px at 95% 20%, var(--brand-accent-soft), transparent 70%),
+        radial-gradient(420px 160px at 5% 0%, var(--brand-softer), transparent 65%),
+        var(--paper);
+    box-shadow: 0 1px 2px rgba(13, 32, 25, 0.04);
+    overflow: hidden;
+}
+
+.booking-hero-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.booking-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--brand-softer);
+    border: 1px solid var(--brand-soft);
+    color: var(--brand-deep);
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.booking-hero-art {
+    flex: 0 0 245px;
+    display: grid;
+    place-items: center;
+    transform: translate3d(calc(var(--mx, 0px) * 0.6), calc(var(--my, 0px) * 0.6), 0);
+    transition: transform 0.25s ease-out;
+}
+
+.table-reserve-svg {
+    width: 245px;
+    height: auto;
+    display: block;
+}
+
+.utensil-left {
+    transform-origin: 56px 90px;
+    animation: leaf-sway 5.5s ease-in-out infinite;
+}
+
+.utensil-right {
+    transform-origin: 204px 90px;
+    animation: leaf-sway 5.5s ease-in-out infinite reverse;
+}
+
+.reserved-card-float {
+    animation: culinary-bob 5.8s ease-in-out infinite;
+}
+
+.ticket-header-band {
+    position: relative;
+}
+
+.ticket-dish-accent {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 56px;
+    height: 36px;
+    color: rgba(255, 255, 255, 0.42);
+    pointer-events: none;
+}
+
+[data-theme="dark"] .cvec-item {
+    opacity: 0.22;
+}
+
+[data-theme="dark"] .culinary-float-pill {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+@media (max-width: 820px) {
+    .booking-hero-header.has-culinary-art {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 18px 20px;
+    }
+    .booking-hero-art {
+        flex: none;
+        width: 100%;
+    }
+    .table-reserve-svg {
+        width: 210px;
+    }
+}
+
+@media (max-width: 768px) {
+    .culinary-ambient,
+    .culinary-float-pill {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .steam-wisp,
+    .cloche-lid,
+    .sparkle-star,
+    .cvec-item,
+    .culinary-float-pill,
+    .utensil-left,
+    .utensil-right,
+    .reserved-card-float {
+        animation: none !important;
+    }
+}

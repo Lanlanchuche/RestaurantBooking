@@ -52,6 +52,7 @@ class UserResponse(UserBase):
     name: str = "Khách"
     phone: Optional[str] = None
     address: Optional[str] = None
+    loyalty_points: int = 120
     
     
     # Cấu hình Pydantic v2 thay thế cho orm_mode=True
@@ -78,6 +79,7 @@ class CustomerProfileResponse(BaseModel):
     full_name: str
     phone: Optional[str]
     address: Optional[str]
+    loyalty_points: int = 120
     
     model_config = ConfigDict(from_attributes=True)
 
@@ -156,6 +158,11 @@ class BranchResponse(BranchBase):
     id: int
     restaurant_id: int
     available_tables: int
+    image_url: Optional[str] = None
+    fallback_image_url: Optional[str] = None
+    photos: List[str] = []
+    average_rating: Optional[float] = None
+    reviews_count: int = 0
     created_at: datetime
     
     model_config = ConfigDict(from_attributes=True)
@@ -172,17 +179,35 @@ class NearbyBranchResponse(BranchResponse):
 # ==========================================
 
 
+class PreOrderDishItem(BaseModel):
+    """Món ăn đặt trước kèm đặt bàn."""
+    id: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=120)
+    price: int = Field(0, ge=0)
+    quantity: int = Field(1, ge=1, le=50)
+    category: Optional[str] = None
+
+
 class ReservationCreate(BaseModel):
     """Schema input để đặt bàn."""
     branch_id: int
     guest_count: int = Field(..., gt=0)
     reservation_time: datetime
     special_request: Optional[str] = None
+    table_number: Optional[int] = Field(None, ge=1, le=200)
+    seating_area: Optional[str] = Field(None, max_length=60)
+    pre_ordered_dishes: List[PreOrderDishItem] = []
+    voucher_code: Optional[str] = Field(None, max_length=40)
     # Thông tin liên hệ khách hàng nhập ở form đặt bàn. Nếu có, backend sẽ
     # cập nhật vào hồ sơ Customer để email thông báo và dashboard nhà hàng
     # hiển thị đúng tên/số điện thoại người nhận bàn.
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
+
+
+class ReservationConfirm(BaseModel):
+    """Schema input khi chủ quán xác nhận đơn (có thể chỉ định số bàn)."""
+    table_number: Optional[int] = Field(None, ge=1, le=200)
 
 
 class ReservationReject(BaseModel):
@@ -196,6 +221,13 @@ class ReservationResponse(BaseModel):
     customer_id: int
     branch_id: int
     table_number: Optional[int]
+    seating_area: Optional[str] = None
+    checkin_code: Optional[str] = None
+    pre_ordered_dishes: List[dict] = []
+    voucher_code: Optional[str] = None
+    discount_amount: Optional[int] = 0
+    estimated_total: Optional[int] = 0
+    deposit_amount: Optional[int] = 0
     guest_count: int
     reservation_time: datetime
     special_request: Optional[str]
@@ -219,6 +251,7 @@ class ReservationResponse(BaseModel):
 class ReviewCreate(BaseModel):
     """Đánh giá mới do khách gửi từ giao diện web."""
 
+    branch_id: Optional[int] = None
     author_name: Optional[str] = Field(None, max_length=120)
     rating: float = Field(..., ge=1, le=5)
     comment: str = Field(..., min_length=5, max_length=2000)
@@ -229,6 +262,7 @@ class ReviewResponse(BaseModel):
 
     id: int
     restaurant_id: int
+    branch_id: Optional[int] = None
     author_name: str
     rating: float
     comment: str
@@ -253,6 +287,7 @@ class PhotoListResponse(BaseModel):
     """Ảnh thật của nhà hàng (Google Maps) + ảnh dự phòng."""
 
     restaurant_id: int
+    branch_id: Optional[int] = None
     photos: List[str]
     fallback_image_url: Optional[str] = None
     source: str
@@ -292,3 +327,63 @@ class ArticleResponse(BaseModel):
 class MessageResponse(BaseModel):
     """Schema trả về message thông báo tiêu chuẩn."""
     detail: str
+
+
+# ==========================================
+# 9. ADVANCED FEATURES SCHEMAS (#1 - #10)
+# ==========================================
+
+
+class VoucherValidateRequest(BaseModel):
+    code: str = Field(..., min_length=2, max_length=40)
+    guest_count: int = Field(2, ge=1, le=100)
+    reservation_time: Optional[datetime] = None
+    subtotal: int = Field(0, ge=0)
+
+
+class WaitlistCreateRequest(BaseModel):
+    branch_id: int
+    guest_count: int = Field(2, ge=1, le=50)
+    preferred_time: Optional[datetime] = None
+    customer_phone: Optional[str] = Field(None, max_length=20)
+    note: Optional[str] = Field(None, max_length=255)
+
+
+class FavoriteUpsertRequest(BaseModel):
+    branch_id: int
+    collection_name: str = Field("Yêu thích", min_length=1, max_length=80)
+
+
+class PollCreateRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=160)
+    event_time_text: Optional[str] = Field(None, max_length=80)
+    branch_ids: List[int] = Field(..., min_length=2, max_length=10)
+
+
+class PollVoteRequest(BaseModel):
+    branch_id: int
+    voter_name: str = Field(..., min_length=1, max_length=80)
+
+
+class GroupMidpointMember(BaseModel):
+    label: str = Field("Thành viên", max_length=60)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lng: float = Field(..., ge=-180.0, le=180.0)
+
+
+class GroupMidpointRequest(BaseModel):
+    members: List[GroupMidpointMember] = Field(..., min_length=2, max_length=6)
+    mode: str = Field("min_max", pattern="^(min_max|min_total)$")
+    limit: int = Field(5, ge=1, le=12)
+    include_routes: bool = True
+
+
+class ConciergeRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=400)
+    user_lat: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    user_lng: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    limit: int = Field(6, ge=1, le=15)
+
+
+class CheckinRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=40)

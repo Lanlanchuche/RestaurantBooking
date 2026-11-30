@@ -88,6 +88,8 @@ function fmtStatusBadge(status) {
             return `<span class="status-badge pending">⏳ Chờ duyệt</span>`;
         case "CONFIRMED":
             return `<span class="status-badge confirmed">✓ Đã xác nhận</span>`;
+        case "COMPLETED":
+            return `<span class="status-badge confirmed">🏁 Đã check-in</span>`;
         case "REJECTED":
             return `<span class="status-badge rejected">✕ Từ chối</span>`;
         case "CANCELLED":
@@ -318,6 +320,12 @@ function buildReservationRow(r) {
                 <span>✕ Từ chối</span>
             </button>
         `;
+    } else if (r.status === "CONFIRMED") {
+        actionsHtml = `
+            <button type="button" class="btn-action btn-confirm-act" data-action="complete" data-id="${escHtml(r.id)}" title="Khách đã tới nhận bàn (Check-in)">
+                <span>🏁 Check-in</span>
+            </button>
+        `;
     }
     actionsHtml += `
         <button type="button" class="btn-action btn-detail-act" data-action="detail" data-id="${escHtml(r.id)}" title="Xem thông tin chi tiết">
@@ -458,6 +466,7 @@ function updateStats() {
     const total = _reservations.length;
     const pending = _reservations.filter((r) => r.status === "PENDING").length;
     const confirmed = _reservations.filter((r) => r.status === "CONFIRMED").length;
+    const completed = _reservations.filter((r) => r.status === "COMPLETED").length;
     const rejected = _reservations.filter((r) => r.status === "REJECTED").length;
     const cancelled = _reservations.filter((r) => r.status === "CANCELLED").length;
 
@@ -466,7 +475,7 @@ function updateStats() {
 
     if (totalEl) totalEl.textContent = total;
     if (pendingEl) pendingEl.textContent = pending;
-    if (confirmedEl) confirmedEl.textContent = confirmed;
+    if (confirmedEl) confirmedEl.textContent = confirmed + completed;
     if (rejectedEl) rejectedEl.textContent = rejected + cancelled;
     if (guestsEl) guestsEl.textContent = totalGuests;
 
@@ -474,12 +483,14 @@ function updateStats() {
     const badgeAll = document.getElementById("badge-count-all");
     const badgePending = document.getElementById("badge-count-pending");
     const badgeConfirmed = document.getElementById("badge-count-confirmed");
+    const badgeCompleted = document.getElementById("badge-count-completed");
     const badgeRejected = document.getElementById("badge-count-rejected");
     const badgeCancelled = document.getElementById("badge-count-cancelled");
 
     if (badgeAll) badgeAll.textContent = total;
     if (badgePending) badgePending.textContent = pending;
     if (badgeConfirmed) badgeConfirmed.textContent = confirmed;
+    if (badgeCompleted) badgeCompleted.textContent = completed;
     if (badgeRejected) badgeRejected.textContent = rejected;
     if (badgeCancelled) badgeCancelled.textContent = cancelled;
 }
@@ -863,6 +874,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 openRejectModal(res);
             } else if (action === "detail") {
                 openDetailModal(res);
+            } else if (action === "complete") {
+                void completeReservationRow(res.id);
             }
         });
     }
@@ -924,6 +937,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 });
+
+// Helper hoàn tất check-in nhanh từ bảng (#2)
+async function completeReservationRow(resId) {
+    try {
+        setLoading(true, "Đang check-in đơn...");
+        const updated = await api.patch(`/restaurant/me/reservations/${resId}/complete`, {});
+        const idx = _reservations.findIndex((r) => String(r.id) === String(resId));
+        if (idx >= 0 && updated) {
+            _reservations[idx] = { ..._reservations[idx], ...updated, status: "COMPLETED" };
+        }
+        renderTableAndStats();
+        window.dispatchEvent(new CustomEvent("tr:owner-reservations-changed"));
+        showToast(`Check-in thành công đơn #${resId}! Khách nhận +${updated?.points_awarded || 60} điểm.`, "success");
+    } catch (err) {
+        showToast(err.message || "Không check-in được đơn này.", "danger");
+    } finally {
+        setLoading(false);
+    }
+}
 
 // Clean up kết nối khi unload trang
 window.addEventListener("beforeunload", () => {

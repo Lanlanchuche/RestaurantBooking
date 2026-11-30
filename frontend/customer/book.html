@@ -26,7 +26,8 @@
         href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/modern.css?v=2">
+    <link rel="stylesheet" href="../css/features.css?v=3">
 
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -73,11 +74,49 @@
             <!-- Main content -->
             <main class="dash-main">
                 <!-- Hero header -->
-                <div class="booking-hero-header">
-                    <h1 class="booking-hero-title">Đặt Bàn Trực Tuyến</h1>
-                    <p class="booking-hero-desc">
-                        Chọn địa chỉ, xem chi nhánh gần nhất trên bản đồ, rồi đặt bàn trong vài bước.
-                    </p>
+                <div class="booking-hero-header has-culinary-art">
+                    <div class="booking-hero-copy">
+                        <span class="booking-hero-pill">✨ Trải nghiệm ẩm thực Hà Thành</span>
+                        <h1 class="booking-hero-title">Đặt Bàn Trực Tuyến</h1>
+                        <p class="booking-hero-desc">
+                            Chọn địa chỉ, xem chi nhánh gần nhất và lộ trình thực tế trên bản đồ, rồi giữ bàn chỉ trong vài bước.
+                        </p>
+                    </div>
+                    <div class="booking-hero-art" aria-hidden="true">
+                        <svg class="table-reserve-svg" viewBox="0 0 260 130" fill="none">
+                            <!-- Background warm glow -->
+                            <ellipse cx="130" cy="96" rx="92" ry="18" fill="var(--brand-soft)" opacity="0.65"/>
+                            <!-- Aroma steam rising from cloche -->
+                            <path class="steam-wisp w1" d="M108 42 C104 32, 114 25, 110 14" stroke="var(--brand)" stroke-width="2.4" stroke-linecap="round"/>
+                            <path class="steam-wisp w2" d="M130 38 C126 27, 136 20, 132 9" stroke="var(--brand-accent)" stroke-width="2.6" stroke-linecap="round"/>
+                            <path class="steam-wisp w3" d="M152 42 C148 32, 158 25, 154 14" stroke="var(--brand)" stroke-width="2.4" stroke-linecap="round"/>
+                            <!-- Twinkling culinary sparkles -->
+                            <path class="sparkle-star s1" d="M62 30 L64 36 L70 38 L64 40 L62 46 L60 40 L54 38 L60 36 Z" fill="var(--brand-accent)"/>
+                            <path class="sparkle-star s2" d="M196 24 L197.5 28.5 L202 30 L197.5 31.5 L196 36 L194.5 31.5 L190 30 L194.5 28.5 Z" fill="var(--brand)"/>
+                            <!-- Fork left -->
+                            <g class="utensil-left">
+                                <path d="M52 58 V74 C52 78, 60 78, 60 74 V58 M56 58 V106" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/>
+                            </g>
+                            <!-- Knife right -->
+                            <g class="utensil-right">
+                                <path d="M204 58 V106 M204 58 C212 64, 212 76, 204 82" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                            </g>
+                            <!-- Plate base -->
+                            <ellipse cx="130" cy="90" rx="54" ry="12" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.4"/>
+                            <!-- Lifting Cloche Lid -->
+                            <g class="cloche-lid">
+                                <circle cx="130" cy="46" r="4.5" fill="var(--brand-accent)" stroke="var(--ink)" stroke-width="2"/>
+                                <path d="M84 84 C84 58, 176 58, 176 84 Z" fill="var(--brand-accent-soft)" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>
+                                <path d="M100 72 C108 63, 122 60, 134 61" stroke="var(--paper)" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+                            </g>
+                            <!-- Reserved mini card -->
+                            <g class="reserved-card-float" transform="translate(178, 68)">
+                                <rect x="0" y="0" width="68" height="32" rx="8" fill="var(--paper)" stroke="var(--brand)" stroke-width="2"/>
+                                <text x="34" y="14" text-anchor="middle" fill="var(--brand-deep)" font-size="8" font-weight="800">ĐẶT TRƯỚC</text>
+                                <text x="34" y="25" text-anchor="middle" fill="var(--muted)" font-size="7" font-weight="600">★ Bàn VIP</text>
+                            </g>
+                        </svg>
+                    </div>
                 </div>
 
                 <!-- ================= ĐỊA CHỈ (trước bản đồ) ================= -->
@@ -107,6 +146,31 @@
                             </div>
                         </div>
                         <p class="field-hint">Bạn có thể tự điền hoặc dùng nút bên để lấy vị trí nhanh.</p>
+                    </div>
+                </section>
+
+                <!-- ================= #4 HẸN NHAU Ở GIỮA ================= -->
+                <section class="booking-card midpoint-card" id="group-midpoint-section" aria-labelledby="midpoint-heading">
+                    <div class="booking-card-header" style="justify-content:space-between;">
+                        <div class="booking-card-title-wrap">
+                            <span class="card-step-badge" aria-hidden="true">🤝</span>
+                            <div>
+                                <h2 id="midpoint-heading" class="booking-card-title">Hẹn nhau ở giữa (Đi theo nhóm)</h2>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-toggle-midpoint" class="btn-ghost" style="font-size:0.86rem;">Mở công cụ nhóm</button>
+                    </div>
+                    <div id="midpoint-body" hidden style="margin-top:14px;">
+                        <div id="midpoint-members" class="midpoint-members-list"></div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                            <button type="button" id="btn-add-member" class="btn-mini-outline">+ Thêm thành viên</button>
+                            <select id="midpoint-mode" class="pro-select">
+                                <option value="min_max">⚖️ Công bằng nhất (Min-Max chênh lệch)</option>
+                                <option value="min_total">🛣 Tổng quãng đường ngắn nhất</option>
+                            </select>
+                            <button type="button" id="btn-find-midpoint" class="btn-primary" style="margin-left:auto;">Tìm điểm hẹn tối ưu</button>
+                        </div>
+                        <div id="midpoint-results" class="midpoint-results-grid" hidden></div>
                     </div>
                 </section>
 
@@ -283,6 +347,64 @@
                         </div>
                     </div>
 
+                    <!-- #7 HÀNG CHỜ THÔNG MINH KHI CHI NHÁNH HẾT BÀN -->
+                    <div id="book-waitlist-banner" class="waitlist-banner-card" hidden>
+                        <div>
+                            <strong>⏳ Chi nhánh đang hết bàn trống ở khung giờ này!</strong>
+                            <div style="font-size:0.84rem;">Đăng ký Hàng chờ thông minh để nhận giữ chỗ 10 phút ngay khi có khách huỷ bàn.</div>
+                        </div>
+                        <button type="button" id="btn-book-join-waitlist" class="btn-primary">🔔 Báo tôi khi có bàn</button>
+                    </div>
+
+                    <!-- #1 SƠ ĐỒ CHỌN BÀN SVG THỜI GIAN THỰC -->
+                    <div id="floor-plan-box" class="feature-subpanel">
+                        <div class="feature-subpanel-head">
+                            <h3 class="feature-subpanel-title">🪑 Chọn bàn trên sơ đồ trực quan (SVG)</h3>
+                            <span id="fp-ws-badge" class="ws-live-dot">Đồng bộ thời gian thực</span>
+                        </div>
+                        <div class="floor-plan-legend">
+                            <span class="fp-leg-item"><span class="fp-leg-swatch" style="background:#edf7ed;border-color:#2e7d32;"></span> Bàn trống</span>
+                            <span class="fp-leg-item"><span class="fp-leg-swatch" style="background:#b83227;border-color:#7a1912;"></span> Đang chọn</span>
+                            <span class="fp-leg-item"><span class="fp-leg-swatch" style="background:#eceff1;border-color:#90a4ae;"></span> Đã có khách</span>
+                            <span id="fp-selected-text" style="margin-left:auto;font-weight:700;color:var(--brand-deep);">Chưa chọn bàn cụ thể (Nhà hàng tự xếp)</span>
+                        </div>
+                        <div id="floor-plan-svg-host" class="fp-svg-wrap">
+                            <p style="margin:8px;font-size:0.86rem;color:var(--muted);">Chọn chi nhánh để xem sơ đồ mặt bằng bàn…</p>
+                        </div>
+                    </div>
+
+                    <!-- #3 ĐẶT MÓN TRƯỚC + YÊU CẦU + VIETQR ĐẶT CỌC -->
+                    <div id="preorder-menu-box" class="feature-subpanel">
+                        <div class="feature-subpanel-head">
+                            <h3 class="feature-subpanel-title">🍲 Đặt trước món signature (Tuỳ chọn)</h3>
+                            <span id="preorder-subtotal-badge" style="font-size:0.84rem;font-weight:700;color:var(--brand-deep);">0đ</span>
+                        </div>
+                        <div id="preorder-menu-grid" class="preorder-menu-grid">
+                            <p style="font-size:0.85rem;color:var(--muted);">Chọn chi nhánh để xem thực đơn gợi ý…</p>
+                        </div>
+                        <div id="vietqr-deposit-box" class="vietqr-box" hidden></div>
+                        <div class="form-group" style="margin-top:12px;">
+                            <label for="book-special-req" class="bk-label">Ghi chú / yêu cầu đặc biệt</label>
+                            <input type="text" id="book-special-req" class="branch-search-input" placeholder="VD: Bàn yên tĩnh, có ghế trẻ em, trang trí sinh nhật...">
+                        </div>
+                    </div>
+
+                    <!-- #9 MÃ GIẢM GIÁ & ĐIỂM THÀNH VIÊN -->
+                    <div id="voucher-box" class="feature-subpanel">
+                        <div class="feature-subpanel-head">
+                            <h3 class="feature-subpanel-title">🎟 Ưu đãi &amp; Điểm thành viên</h3>
+                            <span id="voucher-loyalty-pill" style="font-size:0.82rem;font-weight:700;color:var(--brand-deep);">Thành viên: 120 điểm</span>
+                        </div>
+                        <div id="voucher-chips-row" class="voucher-chips-row"></div>
+                        <div class="voucher-input-row">
+                            <input type="text" id="voucher-code-input" class="branch-search-input" placeholder="Nhập mã ưu đãi (VD: DINNER15, DESSERT4...)" style="flex:1 1 220px;">
+                            <button type="button" id="btn-apply-voucher" class="btn-ghost">Áp dụng mã</button>
+                            <button type="button" id="btn-clear-voucher" class="btn-ghost" hidden>Bỏ mã</button>
+                        </div>
+                        <p id="voucher-status-msg" class="field-hint" style="margin-top:8px;"></p>
+                        <div id="booking-price-summary" class="booking-price-summary" hidden></div>
+                    </div>
+
                     <!-- Thông tin liên hệ -->
                     <div class="booking-inputs-row">
                         <div class="form-group">
@@ -320,6 +442,15 @@
                     aria-labelledby="ticket-title">
                     <div class="ticket-modal-card">
                         <div class="ticket-header-band">
+                            <div class="ticket-dish-accent" aria-hidden="true">
+                                <svg viewBox="0 0 64 40" fill="none">
+                                    <path class="steam-wisp w1" d="M24 14 C22 10, 26 7, 24 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    <path class="steam-wisp w2" d="M32 12 C30 8, 34 5, 32 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    <path class="steam-wisp w3" d="M40 14 C38 10, 42 7, 40 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    <path d="M14 29 C14 19, 50 19, 50 29 H14 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                                    <path d="M10 33 H54" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </div>
                             <div class="ticket-icon-check">✓</div>
                             <h2 id="ticket-title">Đặt Bàn Thành Công!</h2>
                             <p>Yêu cầu giữ chỗ của bạn đã được gửi tới nhà hàng</p>
@@ -361,6 +492,13 @@
                                     style="padding:2px 8px; font-size:0.75rem;">CHỜ XÁC NHẬN</span>.
                                 Nhà hàng sẽ liên hệ hoặc duyệt qua hệ thống. Vui lòng đến trước 10 phút để nhận bàn chu đáo nhất.
                             </div>
+                            <div id="ticket-qr-section" class="tr-qr-wrap" hidden>
+                                <div id="ticket-qr-box"></div>
+                                <div class="calendar-btn-group">
+                                    <a id="ticket-gcal-link" class="btn-mini-outline" href="#" target="_blank" rel="noopener">📅 Google Calendar</a>
+                                    <a id="ticket-ics-link" class="btn-mini-outline" href="#" download>⬇ Tải lịch (.ics)</a>
+                                </div>
+                            </div>
                             <div class="ticket-actions-row">
                                 <a href="history.html" class="btn-ticket-primary">Xem trong Lịch sử đặt bàn</a>
                                 <a href="dashboard.html" class="btn-ticket-ghost">Về Bảng điều khiển</a>
@@ -379,10 +517,14 @@
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
     <!-- Core JS -->
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js"></script>
-    <script src="../js/book.js?v=2"></script>
+    <script src="../js/api.js?v=2"></script>
+    <script src="../js/motion.js"></script>
+    <script src="../js/qr-mini.js?v=2"></script>
+    <script src="../js/book.js?v=9"></script>
+    <script src="../js/features-book.js?v=1"></script>
     <script src="../js/theme.js"></script>
 </body>
 

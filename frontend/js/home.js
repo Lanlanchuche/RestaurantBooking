@@ -8,7 +8,7 @@
  * - FAQ (accordion sẵn trong HTML) + tin tức mở bằng modal.
  */
 
-const HOME_PAGE_SIZE = 6;
+const HOME_PAGE_SIZE = 12;
 
 const HOME_FALLBACK_IMG =
     "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80";
@@ -18,42 +18,42 @@ const HOME_CUISINES = [
     {
         id: "viet",
         label: "Món Việt",
-        words: ["pho", "bun", "cha ca", "quan an ngon", "banh cuon", "xoi"],
+        words: ["pho", "bun", "cha ca", "quan an ngon", "banh cuon", "xoi", "com", "mien", "nem", "oc", "vit", "banh mi", "ga ta", "la vong", "gia truyen", "mon viet"],
     },
     {
         id: "hotpot",
         label: "Lẩu & nướng",
-        words: ["lau", "haidilao", "manwah", "gogi", "sumo", "king bbq", "dookki", "bia hoi"],
+        words: ["lau", "haidilao", "manwah", "gogi", "sumo", "king bbq", "dookki", "bia hoi", "nuong", "bbq", "yakiniku", "hai san", "hotpot", "dimsum", "han quoc", "trung hoa"],
     },
     {
         id: "sushi",
         label: "Sushi & Nhật",
-        words: ["sushi", "hokkaido", "kichi"],
+        words: ["sushi", "hokkaido", "kichi", "ramen", "udon", "nhat", "izakaya", "sashimi", "omakase", "isushi", "wa japanese"],
     },
     {
         id: "western",
         label: "Pizza & Âu",
-        words: ["pizza", "4p", "maison sen", "ngon garden"],
+        words: ["pizza", "4p", "maison sen", "ngon garden", "steak", "pasta", "bistro", "au", "italian", "french", "wine", "le monde", "moo beef", "el gaucho"],
     },
     {
         id: "buffet",
         label: "Buffet",
-        words: ["buffet", "sen tay ho"],
+        words: ["buffet", "sen tay ho", "poseidon", "cuu van long", "bay seafood"],
     },
     {
         id: "cafe",
         label: "Cà phê & tráng miệng",
-        words: ["coffee", "ca phe", "highlands", "starbucks", "cong", "kem", "thuy ta"],
+        words: ["coffee", "ca phe", "highlands", "starbucks", "cong", "kem", "thuy ta", "cafe", "tra", "bakery", "che", "banh ngot", "tea", "katinat", "phe la"],
     },
     {
         id: "fastfood",
         label: "Gà rán & Burger",
-        words: ["kfc", "mcdonald"],
+        words: ["kfc", "mcdonald", "burger", "jollibee", "lotteria", "popeyes", "texas chicken"],
     },
     {
         id: "chay",
         label: "Món chay",
-        words: ["chay", "truc lam"],
+        words: ["chay", "truc lam", "vegan", "uu dam", "sadhu", "vi lai", "tinh thuc", "zen"],
     },
 ];
 
@@ -165,6 +165,7 @@ const homeState = {
     restaurantImages: {},
     articles: [],
 };
+window.homeState = homeState;
 
 /* ------------------------------ Tiện ích ------------------------------ */
 
@@ -206,11 +207,14 @@ function homeCuisineOf(branch) {
 }
 
 function homeRating(branch) {
-    return (4.2 + (homeHash(branch.name) % 8) / 10).toFixed(1);
+    if (branch && Number(branch.reviews_count) > 0 && branch.average_rating != null) {
+        return Number(branch.average_rating).toFixed(1);
+    }
+    return null;
 }
 
 function homeReviewCount(branch) {
-    return 120 + (homeHash(`${branch.name}-reviews`) % 2400);
+    return Number(branch && branch.reviews_count) || 0;
 }
 
 function homePromo(branch) {
@@ -228,24 +232,39 @@ function homePhoto(branch) {
     return photos[homeHash(branch.name) % photos.length];
 }
 
-/** Ảnh thật từ Google Maps (nếu có) + ảnh dự phòng cho từng nhà hàng. */
+/** Ảnh thật theo từng chi nhánh/địa điểm + ảnh dự phòng riêng. */
 function homeRestaurantImage(branch) {
+    const branchPhotos = branch && Array.isArray(branch.photos) ? branch.photos.filter(Boolean) : [];
+    if (branchPhotos.length || (branch && branch.image_url)) {
+        return {
+            src: branchPhotos[0] || branch.image_url,
+            fallback: (branch && branch.fallback_image_url) || HOME_FALLBACK_IMG,
+        };
+    }
     const restaurantId = homeRestaurantId(branch);
     const info = restaurantId ? homeState.restaurantImages[restaurantId] : null;
     const real = info && ((info.photos && info.photos[0]) || info.image_url);
     return {
-        src: real || homePhoto(branch),
-        fallback: (info && info.fallback_image_url) || HOME_FALLBACK_IMG,
+        src: real || (branch && branch.fallback_image_url) || homePhoto(branch),
+        fallback: (branch && branch.fallback_image_url) || (info && info.fallback_image_url) || HOME_FALLBACK_IMG,
     };
 }
 
 function homeRestaurantGallery(branch) {
+    const branchPhotos = branch && Array.isArray(branch.photos) ? branch.photos.filter(Boolean) : [];
+    if (branchPhotos.length) {
+        return {
+            photos: branchPhotos.slice(0, 6),
+            fallback: (branch && branch.fallback_image_url) || HOME_FALLBACK_IMG,
+            real: true,
+        };
+    }
     const restaurantId = homeRestaurantId(branch);
     const info = restaurantId ? homeState.restaurantImages[restaurantId] : null;
     const photos = info && Array.isArray(info.photos) ? info.photos.filter(Boolean) : [];
     return {
         photos: photos.length ? photos.slice(0, 6) : homePhotos(branch),
-        fallback: (info && info.fallback_image_url) || HOME_FALLBACK_IMG,
+        fallback: (branch && branch.fallback_image_url) || (info && info.fallback_image_url) || HOME_FALLBACK_IMG,
         real: photos.length > 0,
     };
 }
@@ -253,7 +272,8 @@ function homeRestaurantGallery(branch) {
 function homeResolveImageSrc(src) {
     const value = String(src || "").trim();
     if (value.startsWith("/static/")) {
-        return `..${value}`;
+        const base = typeof API_BASE !== "undefined" ? API_BASE : "..";
+        return `${base}${value}`;
     }
     return value;
 }
@@ -303,6 +323,18 @@ function renderHomeUser() {
     if (avatarEl) avatarEl.textContent = homeAvatarInitials(name);
 }
 
+const HOME_CUISINE_ICONS = {
+    all: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5" opacity="0.65"/><path d="M3 7v5m0 0v5m18-10v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    viet: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="steam-wisp w1" d="M9 6c-.8-1.5.8-2.5 0-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="steam-wisp w2" d="M14 5.5c-.8-1.5.8-2.5 0-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M5 10l14-2.5M4.5 11.5h15c0 4.8-3.4 8-7.5 8s-7.5-3.2-7.5-8z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    hotpot: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="steam-wisp w1" d="M9 7c-.8-1.3.8-2.2 0-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="steam-wisp w2" d="M15 7c-.8-1.3.8-2.2 0-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 11h16c0 4.5-3.4 7.5-8 7.5S4 15.5 4 11z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 21h6M2.5 11H4m16 0h1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    sushi: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10" width="16" height="8" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M5 10.5c2-3.5 12-3.5 14 0M10 10v8m4-8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    western: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L4 19a15 15 0 0 0 16 0L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="11" cy="12" r="1.3" fill="currentColor"/><circle cx="14.5" cy="15.5" r="1.3" fill="currentColor"/><path d="M5.5 16.5c4.2 1.8 8.8 1.8 13 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+    buffet: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="6" r="1.4" fill="currentColor"/><path d="M5 16c0-4.4 3.1-8 7-8s7 3.6 7 8H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    cafe: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="steam-wisp w1" d="M9 7c-.6-1.2.6-2 0-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path class="steam-wisp w2" d="M13 6.5c-.6-1.2.6-2 0-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5 10h11v4.5A4.5 4.5 0 0 1 11.5 19h-2A4.5 4.5 0 0 1 5 14.5V10z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16" stroke="currentColor" stroke-width="1.8"/></svg>`,
+    fastfood: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11c0-3.5 3.6-6 8-6s8 2.5 8 6H4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 14h18M5 17h14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    chay: `<svg class="chip-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19C5 10.5 11.5 5 19 5c0 7.5-5.5 14-14 14z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19l9.5-9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+};
+
 function renderHomeFilters() {
     const host = document.getElementById("home-filters");
     if (!host) return;
@@ -310,7 +342,8 @@ function renderHomeFilters() {
         (cuisine) => `
         <button type="button" class="chip-btn${cuisine.id === homeState.cuisine ? " active" : ""}"
             data-cuisine="${cuisine.id}" role="tab" aria-selected="${cuisine.id === homeState.cuisine}">
-            ${homeEscape(cuisine.label)}
+            ${HOME_CUISINE_ICONS[cuisine.id] || ""}
+            <span>${homeEscape(cuisine.label)}</span>
         </button>`
     ).join("");
 }
@@ -324,26 +357,41 @@ function homeCardTemplate(branch, index) {
     const available = Number(branch.available_tables) || 0;
     const tablesClass = available > 0 ? "table-left" : "table-left is-full";
     const tablesText = available > 0 ? `Còn ${available} bàn trống` : "Tạm hết bàn";
+    const ratingBadgeText = rating ? rating : "Mới";
+    const metaRatingHtml =
+        reviews > 0 && rating
+            ? `<span><strong>★ ${rating}</strong> (${homeFormatNumber(reviews)} đánh giá)</span>`
+            : `<span>Chưa có đánh giá</span>`;
+    const thumbExtraHtml =
+        typeof window.trHomeCardThumbExtra === "function" ? window.trHomeCardThumbExtra(branch) : "";
+    const driveBadgeHtml =
+        typeof window.trHomeCardDriveBadge === "function" ? window.trHomeCardDriveBadge(branch) : "";
+    const footCtaHtml =
+        available > 0
+            ? `<a class="restaurant-cta" href="book.html?branch=${branch.id}">Đặt bàn</a>`
+            : `<button type="button" class="restaurant-cta is-waitlist" data-waitlist-branch="${branch.id}">🔔 Báo khi có bàn</button>`;
 
     return `
     <article class="restaurant-card" data-branch-id="${branch.id}" tabindex="0" role="button"
         aria-label="Xem chi tiết ${homeEscape(branch.name)}" style="--i:${index}">
         <div class="restaurant-thumb">
             ${homeImgTag(image.src, image.fallback, branch.name)}
+            ${thumbExtraHtml}
             ${promo ? `<span class="promo-badge">🎁 ${homeEscape(promo)}</span>` : ""}
-            <span class="rating-badge"><span class="gmaps-g">★</span> ${rating}</span>
+            <span class="rating-badge"><span class="gmaps-g">★</span> ${ratingBadgeText}</span>
         </div>
         <div class="restaurant-body">
             <h3 class="restaurant-name">${homeEscape(branch.name)}</h3>
             <div class="restaurant-meta">
-                <span><strong>★ ${rating}</strong> (${homeFormatNumber(reviews)})</span>
+                ${metaRatingHtml}
                 <span aria-hidden="true">•</span>
                 <span>${homeEscape(cuisine.label)}</span>
+                ${driveBadgeHtml}
             </div>
             <p class="restaurant-address">📍 ${homeEscape(branch.address)}</p>
             <div class="restaurant-foot">
                 <span class="${tablesClass}">${tablesText}</span>
-                <a class="restaurant-cta" href="book.html?branch=${branch.id}">Đặt bàn</a>
+                ${footCtaHtml}
             </div>
         </div>
     </article>`;
@@ -357,6 +405,7 @@ function renderHomeGrid() {
     const query = homeNormalize(homeState.query);
     homeState.filtered = homeState.branches.filter((branch) => {
         if (homeState.cuisine !== "all" && homeCuisineOf(branch).id !== homeState.cuisine) return false;
+        if (typeof window.trHomeExtraFilter === "function" && !window.trHomeExtraFilter(branch)) return false;
         if (!query) return true;
         return homeNormalize(`${branch.name} ${branch.address}`).includes(query);
     });
@@ -369,7 +418,10 @@ function renderHomeGrid() {
     grid.innerHTML = pageItems.map(homeCardTemplate).join("");
     if (empty) empty.hidden = pageItems.length > 0;
     renderHomePagination(totalPages);
+    void hydrateVisibleCardPhotos(pageItems);
+    window.dispatchEvent(new CustomEvent("tr:home-grid-rendered", { detail: pageItems }));
 }
+window.renderHomeGrid = renderHomeGrid;
 
 function renderHomePagination(totalPages) {
     const host = document.getElementById("pagination");
@@ -379,18 +431,46 @@ function renderHomePagination(totalPages) {
         return;
     }
 
+    const pagesToShow = [];
+    if (totalPages <= 7) {
+        for (let p = 1; p <= totalPages; p += 1) pagesToShow.push(p);
+    } else {
+        const set = new Set([
+            1,
+            2,
+            homeState.page - 1,
+            homeState.page,
+            homeState.page + 1,
+            totalPages - 1,
+            totalPages,
+        ]);
+        const sorted = Array.from(set)
+            .filter((p) => p >= 1 && p <= totalPages)
+            .sort((a, b) => a - b);
+        for (let i = 0; i < sorted.length; i += 1) {
+            if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+                pagesToShow.push("...");
+            }
+            pagesToShow.push(sorted[i]);
+        }
+    }
+
     const buttons = [];
     buttons.push(
         `<button type="button" class="page-btn" data-page="${homeState.page - 1}" ${
             homeState.page === 1 ? "disabled" : ""
         } aria-label="Trang trước">‹</button>`
     );
-    for (let page = 1; page <= totalPages; page += 1) {
-        buttons.push(
-            `<button type="button" class="page-btn${page === homeState.page ? " active" : ""}" data-page="${page}"
-                aria-current="${page === homeState.page ? "page" : "false"}" aria-label="Trang ${page}">${page}</button>`
-        );
-    }
+    pagesToShow.forEach((item) => {
+        if (item === "...") {
+            buttons.push(`<span class="page-ellipsis" aria-hidden="true">…</span>`);
+        } else {
+            buttons.push(
+                `<button type="button" class="page-btn${item === homeState.page ? " active" : ""}" data-page="${item}"
+                    aria-current="${item === homeState.page ? "page" : "false"}" aria-label="Trang ${item}">${item}</button>`
+            );
+        }
+    });
     buttons.push(
         `<button type="button" class="page-btn" data-page="${homeState.page + 1}" ${
             homeState.page === totalPages ? "disabled" : ""
@@ -408,6 +488,7 @@ function renderHomeDetail(branchId) {
     homeState.selectedId = branch.id;
     const gallery = homeRestaurantGallery(branch);
     const rating = homeRating(branch);
+    const reviewsCount = homeReviewCount(branch);
     const cuisine = homeCuisineOf(branch);
 
     const galleryMarkup = homeGalleryMarkup(
@@ -416,6 +497,14 @@ function renderHomeDetail(branchId) {
         gallery.real ? "google_maps" : "fallback",
         gallery.fallback
     );
+
+    const detailRatingHtml =
+        reviewsCount > 0 && rating
+            ? `<strong>${rating}</strong>
+               <span class="stars" aria-hidden="true">${homeStars(rating)}</span>
+               <span>· ${homeFormatNumber(reviewsCount)} đánh giá thực tế từ Foody &amp; Google Maps</span>`
+            : `<strong>Mới</strong>
+               <span>· Chưa có đánh giá — hãy là người đầu tiên chia sẻ trải nghiệm</span>`;
 
     host.innerHTML = `
     <div class="detail-card">
@@ -426,9 +515,7 @@ function renderHomeDetail(branchId) {
                 ${homePromo(branch) ? `<span class="detail-promo">🎁 ${homeEscape(homePromo(branch))}</span>` : ""}
                 <h2>${homeEscape(branch.name)}</h2>
                 <div class="detail-rating">
-                    <strong>${rating}</strong>
-                    <span class="stars" aria-hidden="true">${homeStars(rating)}</span>
-                    <span>· đánh giá thực tế từ Foody &amp; khách đặt bàn</span>
+                    ${detailRatingHtml}
                 </div>
                 <p class="detail-address">📍 ${homeEscape(branch.address)}</p>
                 <div class="detail-facts">
@@ -544,7 +631,7 @@ function homeGalleryMarkup(photos, name, source, fallback) {
 
 async function loadHomeDetailPhotos(branch, restaurantId) {
     try {
-        const data = await api.get(`/restaurants/${restaurantId}/photos?limit=6`);
+        const data = await api.get(`/restaurants/${restaurantId}/photos?branch_id=${branch.id}&limit=6`);
         if (homeState.selectedId !== branch.id) return;
         const photos = data && Array.isArray(data.photos) ? data.photos : [];
         if (!photos.length) return;
@@ -640,7 +727,7 @@ function renderHomeReviews(branch, data) {
                     : `<div class="reviews-empty">Chưa có đánh giá phù hợp. Hãy là người đầu tiên chia sẻ trải nghiệm!</div>`
             }
         </div>
-        <form class="review-form" id="detail-review-form" data-restaurant-id="${homeRestaurantId(branch) || ""}">
+        <form class="review-form" id="detail-review-form" data-restaurant-id="${homeRestaurantId(branch) || ""}" data-branch-id="${branch.id}">
             <h4>Chia sẻ trải nghiệm của bạn</h4>
             <div class="review-form-row">
                 <input name="author_name" type="text" maxlength="120" placeholder="Tên của bạn" value="${homeEscape(defaultName)}">
@@ -666,9 +753,13 @@ async function loadHomeDetailReviews(branch, restaurantId, rating) {
     body.innerHTML = `<div class="reviews-empty">Đang tải đánh giá…</div>`;
     try {
         const suffix = rating ? `&rating=${rating}` : "";
-        const data = await api.get(`/restaurants/${restaurantId}/reviews?limit=6${suffix}`);
+        const data = await api.get(`/restaurants/${restaurantId}/reviews?branch_id=${branch.id}&limit=10${suffix}`);
         if (homeState.selectedId !== branch.id) return;
         homeState.detailReviews = data;
+        if (!rating && data && typeof data.total_reviews === "number") {
+            branch.reviews_count = data.total_reviews;
+            branch.average_rating = data.total_reviews > 0 ? data.average_rating : null;
+        }
         renderHomeReviews(branch, data);
     } catch {
         if (homeState.selectedId !== branch.id) return;
@@ -693,6 +784,7 @@ async function submitHomeReview(event) {
     event.preventDefault();
 
     const restaurantId = Number(form.dataset.restaurantId);
+    const branchId = Number(form.dataset.branchId) || null;
     const author = form.querySelector("[name=author_name]").value.trim();
     const rating = Number(form.querySelector("[name=rating]").value);
     const comment = form.querySelector("[name=comment]").value.trim();
@@ -707,13 +799,18 @@ async function submitHomeReview(event) {
 
     try {
         await api.post(`/restaurants/${restaurantId}/reviews`, {
+            branch_id: branchId,
             author_name: author || "Khách đặt bàn",
             rating,
             comment,
         });
         if (typeof showToast === "function") showToast("Cảm ơn bạn đã gửi đánh giá!", "success");
         const branch = homeState.branches.find((item) => item.id === homeState.selectedId);
-        if (branch) await loadHomeDetailReviews(branch, restaurantId, homeState.reviewFilter);
+        if (branch) {
+            await loadHomeDetailReviews(branch, restaurantId, homeState.reviewFilter);
+            renderHomeGrid();
+            renderHomeRecommendations();
+        }
     } catch (error) {
         if (typeof showToast === "function") showToast(error.message || "Không gửi được đánh giá.", "danger");
         button.disabled = false;
@@ -752,13 +849,14 @@ function homeRouteSvg(geometry) {
     const maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs);
     const maxLng = Math.max(...lngs);
+    const cosLat = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180) || 1;
     const spanLat = maxLat - minLat || 0.0005;
-    const spanLng = maxLng - minLng || 0.0005;
+    const spanLng = (maxLng - minLng) * cosLat || 0.0005;
     const scale = Math.min((width - padding * 2) / spanLng, (height - padding * 2) / spanLat);
-    const offsetX = (width - spanLng * scale) / 2 - minLng * scale;
+    const offsetX = (width - spanLng * scale) / 2 - minLng * cosLat * scale;
     const offsetY = (height - spanLat * scale) / 2 + maxLat * scale;
 
-    const project = (lat, lng) => [lng * scale + offsetX, offsetY - lat * scale];
+    const project = (lat, lng) => [lng * cosLat * scale + offsetX, offsetY - lat * scale];
     const projected = points.map((point) => project(Number(point[0]), Number(point[1])));
     const path = projected
         .map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
@@ -830,7 +928,7 @@ async function openHomeDirections(branch) {
 
     try {
         const route = await api.get(
-            `/restaurants/${restaurantId}/directions?from_lat=${origin.lat}&from_lng=${origin.lng}`
+            `/restaurants/directions/route?from_lat=${origin.lat}&from_lng=${origin.lng}&to_lat=${branch.latitude}&to_lng=${branch.longitude}&branch_id=${branch.id}`
         );
         if (homeState.selectedId !== branch.id) return;
         slot.innerHTML = homeDirectionsMarkup(branch, route, origin);
@@ -896,7 +994,7 @@ function computeHomeRecommendations(limit = 4) {
     });
 
     const scored = homeState.branches.map((branch) => {
-        const rating = Number(homeRating(branch));
+        const rating = Number(homeRating(branch)) || 4.0;
         const visitsCount = visits.get(branch.id) || 0;
         const cuisine = homeCuisineOf(branch);
         let score = rating * 0.8;
@@ -938,21 +1036,25 @@ function renderHomeRecommendations() {
     const items = computeHomeRecommendations(4);
     host.innerHTML = items
         .map(
-            (item, index) => `
+            (item, index) => {
+                const img = homeRestaurantImage(item.branch);
+                const rScore = homeRating(item.branch);
+                const rText = rScore ? `★ ${rScore}` : "★ Mới";
+                return `
         <button type="button" class="reco-card" data-branch-id="${item.branch.id}" style="--i:${index}">
             <span class="reco-thumb">
-                <img src="${homePhoto(item.branch)}" alt="" loading="lazy"
-                    onerror="this.onerror=null;this.src='${HOME_FALLBACK_IMG}'">
+                ${homeImgTag(img.src, img.fallback, item.branch.name)}
             </span>
             <span class="reco-info">
                 <strong>${homeEscape(item.branch.name)}</strong>
                 <span class="reco-why">${homeEscape(item.reason)}</span>
                 <span class="reco-meta">
-                    <span class="star">★ ${homeRating(item.branch)}</span>
+                    <span class="star">${rText}</span>
                     <span>${Number(item.branch.available_tables) || 0} bàn trống</span>
                 </span>
             </span>
-        </button>`
+        </button>`;
+            }
         )
         .join("");
 
@@ -961,6 +1063,7 @@ function renderHomeRecommendations() {
             ? `Dựa trên ${homeState.history.length} lượt đặt bàn gần đây của bạn cùng tình trạng bàn trống thực tế.`
             : "Bạn chưa có lịch sử đặt bàn — đây là những nhà hàng được đánh giá cao và còn bàn trống.";
     }
+    void hydrateVisibleCardPhotos(items.map((it) => it.branch));
 }
 
 async function loadHomeHistory() {
@@ -1078,7 +1181,7 @@ function bindHomeEvents() {
             renderHomeDetail(card.dataset.branchId);
         };
         grid.addEventListener("click", (event) => {
-            if (event.target.closest(".restaurant-cta")) return;
+            if (event.target.closest(".restaurant-cta, .thumb-action-btn, [data-waitlist-branch]")) return;
             openCard(event.target);
         });
         grid.addEventListener("keydown", (event) => {
@@ -1252,6 +1355,81 @@ async function loadHomeRestaurantImages() {
     }
 }
 
+const _hydratedBranchPhotoIds = new Set();
+
+async function hydrateVisibleCardPhotos(branchesList) {
+    const missing = (Array.isArray(branchesList) ? branchesList : []).filter(
+        (b) =>
+            b &&
+            b.id &&
+            !(Array.isArray(b.photos) && b.photos.length) &&
+            !_hydratedBranchPhotoIds.has(Number(b.id))
+    );
+    if (!missing.length) return;
+
+    await Promise.allSettled(
+        missing.map(async (branch) => {
+            const bid = Number(branch.id);
+            _hydratedBranchPhotoIds.add(bid);
+            try {
+                const data = await api.get(`/restaurants/branch/${bid}/photos?limit=5`);
+                const photos = data && Array.isArray(data.photos) ? data.photos.filter(Boolean) : [];
+                if (!photos.length) return;
+                branch.photos = photos;
+                branch.image_url = photos[0];
+                if (data.fallback_image_url) branch.fallback_image_url = data.fallback_image_url;
+                document
+                    .querySelectorAll(`[data-branch-id="${bid}"] img`)
+                    .forEach((imgEl) => {
+                        imgEl.src = homeResolveImageSrc(photos[0]);
+                    });
+            } catch {
+                // Giữ ảnh fallback hiện tại
+            }
+        })
+    );
+}
+
+function updateHomeBranchCounts(total) {
+    if (!Number.isFinite(total) || total <= 0) return;
+    const eyebrow = document.querySelector(".home-eyebrow");
+    if (eyebrow) {
+        eyebrow.textContent = `${total}+ chi nhánh tại Hà Nội`;
+    }
+    const statCount = document.querySelector(".home-hero-stats [data-count][data-suffix='+']");
+    if (statCount) {
+        statCount.dataset.count = String(total);
+        statCount.textContent = `${total}+`;
+    }
+}
+
+function hydrateHomeHeroPhotos() {
+    const imgs = Array.from(document.querySelectorAll(".home-hero-visual .hero-photo img"));
+    if (!imgs.length) return;
+    const chosen = [];
+    const seen = new Set();
+    for (const branch of homeState.branches) {
+        const photos = Array.isArray(branch.photos) ? branch.photos.filter(Boolean) : [];
+        const url = photos[0] || branch.image_url || "";
+        if (!url.startsWith("https://lh3.googleusercontent.com/")) continue;
+        if (seen.has(url)) continue;
+        seen.add(url);
+        chosen.push({ url, name: branch.name || "Nhà hàng Hà Nội" });
+        if (chosen.length >= imgs.length) break;
+    }
+    chosen.forEach((item, idx) => {
+        const img = imgs[idx];
+        const fallbackSrc = img.getAttribute("src") || HOME_FALLBACK_IMG;
+        img.referrerPolicy = "no-referrer";
+        img.onerror = () => {
+            img.onerror = null;
+            img.src = fallbackSrc;
+        };
+        img.src = homeResolveImageSrc(item.url);
+        if (!img.alt) img.alt = item.name;
+    });
+}
+
 async function loadHomeBranches() {
     const grid = document.getElementById("restaurant-grid");
     if (grid) {
@@ -1268,9 +1446,12 @@ async function loadHomeBranches() {
         }
     }
 
+    updateHomeBranchCounts(homeState.branches.length);
+    hydrateHomeHeroPhotos();
     await loadHomeRestaurantImages();
     renderHomeGrid();
     renderHomeRecommendations();
+    window.dispatchEvent(new CustomEvent("tr:home-branches-loaded", { detail: homeState.branches }));
 }
 
 document.addEventListener("DOMContentLoaded", async () => {

@@ -87,4 +87,32 @@
         );
         counters.forEach((el) => counterObserver.observe(el));
     }
+
+    /* Parallax nhẹ theo con trỏ cho vector ẩm thực */
+    if (!prefersReduced) {
+        const parallaxTargets = Array.from(
+            document.querySelectorAll(".hero, .home-hero, .booking-hero-header, .has-culinary-ambient")
+        );
+        if (parallaxTargets.length) {
+            let pRaf = 0;
+            let lastX = 0;
+            let lastY = 0;
+            window.addEventListener(
+                "mousemove",
+                (event) => {
+                    lastX = (event.clientX / window.innerWidth - 0.5) * 16;
+                    lastY = (event.clientY / window.innerHeight - 0.5) * 14;
+                    if (pRaf) return;
+                    pRaf = window.requestAnimationFrame(() => {
+                        parallaxTargets.forEach((el) => {
+                            el.style.setProperty("--mx", `${lastX.toFixed(1)}px`);
+                            el.style.setProperty("--my", `${lastY.toFixed(1)}px`);
+                        });
+                        pRaf = 0;
+                    });
+                },
+                { passive: true }
+            );
+        }
+    }
 })();

@@ -5,12 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bảng điều khiển — Restaurant Booking</title>
-    <meta name="description" content="Quản lý thông tin cá nhân, đặt bàn và xem lịch sử đặt chỗ.">
+    <meta name="description" content="Quản lý thông tin cá nhân, điểm thưởng thành viên, quán yêu thích và đặt bàn.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/features.css?v=1">
 </head>
 
 <body class="app-body">
@@ -83,6 +84,18 @@
                             </div>
                         </form>
                     </div>
+
+                    <!-- #9 Thẻ thành viên & điểm thưởng -->
+                    <div id="loyalty-card-host" class="loyalty-hero-card" hidden></div>
+
+                    <!-- #8 Bộ sưu tập quán yêu thích & Bình chọn nhóm -->
+                    <div class="dash-panel" id="collections-polls-panel" style="margin-top:20px;">
+                        <h3 style="margin-top:0;">♥ Bộ sưu tập &amp; Bình chọn nhóm của bạn</h3>
+                        <div id="favorites-collections-host">
+                            <p class="dash-panel-lead">Đang tải danh sách quán yêu thích…</p>
+                        </div>
+                        <div id="my-polls-host" style="margin-top:14px;"></div>
+                    </div>
                 </section>
             </main>
         </div>
@@ -100,8 +113,8 @@
     </div>
 
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js"></script>
-    <script src="../js/customer-dashboard.js"></script>
+    <script src="../js/api.js?v=2"></script>
+    <script src="../js/customer-dashboard.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 

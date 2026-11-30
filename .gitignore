@@ -32,9 +32,12 @@ share/python-wheels/
 *.sqlite
 *.sqlite3
 *.db
+*.db-shm
+*.db-wal
 
-# OSMnx Cache
+# OSMnx Cache (giữ lại file .json cache ảnh cho Render)
 backend/cache/osm_graphs/
+# backend/cache/*.json
 *.graphml
 *.pkl
 
@@ -54,9 +57,5 @@ logs/
 .pytest_cache/
 .coverage
 htmlcov/
-
-*.db
-*.db-shm
-*.db-wal
 
 node_modules/

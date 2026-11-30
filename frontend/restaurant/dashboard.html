@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/custom.css">
     <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/features.css?v=1">
 </head>
 
 <body class="app-body">
@@ -74,6 +75,9 @@
                     </p>
                 </div>
                 <div class="restaurant-hero-actions">
+                    <button type="button" id="btn-owner-checkin-open" class="btn-ghost" style="border:1px solid var(--brand); color:var(--brand); font-size:0.86rem; padding:8px 16px;" title="Nhập hoặc quét mã QR check-in của khách">
+                        <span>📷 Check-in Mã QR</span>
+                    </button>
                     <button type="button" id="btn-simulate-order" class="btn-ghost" style="border:1px dashed var(--wine); color:var(--wine); font-size:0.86rem; padding:8px 16px;" title="Mô phỏng sự kiện WebSocket gửi đơn đặt bàn mới từ khách hàng">
                         <span>⚡ Giả lập đơn mới (Test WS)</span>
                     </button>
@@ -147,6 +151,10 @@
                         <span>✓ Đã xác nhận</span>
                         <span id="badge-count-confirmed" class="filter-count">0</span>
                     </button>
+                    <button type="button" class="filter-pill" data-status="COMPLETED" role="tab" aria-selected="false">
+                        <span>🏁 Hoàn tất</span>
+                        <span id="badge-count-completed" class="filter-count">0</span>
+                    </button>
                     <button type="button" class="filter-pill" data-status="REJECTED" role="tab" aria-selected="false">
                         <span>✕ Từ chối</span>
                         <span id="badge-count-rejected" class="filter-count">0</span>
@@ -203,6 +211,20 @@
                     <div class="table-empty-icon" aria-hidden="true">📭</div>
                     <h3 class="table-empty-text">Không tìm thấy đơn đặt bàn nào</h3>
                     <p class="table-empty-sub">Hãy thử đổi điều kiện lọc, tìm kiếm hoặc chờ khách hàng tạo đơn mới.</p>
+                </div>
+            </section>
+
+            <!-- #10 Phân tích giờ cao điểm, tỷ lệ lấp đầy & hàng chờ -->
+            <section id="owner-analytics-section" class="analytics-panel" aria-labelledby="analytics-heading">
+                <div class="feature-subpanel-head">
+                    <div>
+                        <h2 id="analytics-heading" class="feature-subpanel-title">📈 Phân tích giờ cao điểm, lấp đầy bàn &amp; hàng chờ</h2>
+                        <p style="margin:2px 0 0;font-size:0.84rem;color:var(--muted);">Tổng hợp theo dữ liệu thực của toàn bộ chi nhánh thuộc nhà hàng.</p>
+                    </div>
+                    <button type="button" id="btn-refresh-analytics" class="btn-mini-outline">🔄 Cập nhật biểu đồ</button>
+                </div>
+                <div id="owner-analytics-body">
+                    <p style="font-size:0.86rem;color:var(--muted);">Đang tải thống kê hoạt động…</p>
                 </div>
             </section>
         </main>
@@ -368,13 +390,35 @@
         </div>
     </div>
 
+    <!-- Modal 4: Check-in Mã QR / Mã Đặt Bàn (#2) -->
+    <div id="modal-checkin" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-checkin-title">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3 id="modal-checkin-title" class="modal-title">📷 Check-in Mã Đặt Bàn / QR</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="modal-checkin" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-top:0;font-size:0.9rem;color:var(--muted);">Nhập mã check-in từ vé QR của khách (VD: <code>TR-000012-XXXX</code> hoặc số đơn <code>12</code>) để hoàn tất đơn, giải phóng bàn và cộng điểm thưởng.</p>
+                <div class="form-group">
+                    <label for="checkin-code-input">Mã Check-in / Mã đơn</label>
+                    <input type="text" id="checkin-code-input" placeholder="VD: TR-000012-A1B2">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn-ghost" data-close-modal="modal-checkin">Đóng</button>
+                <button type="button" id="btn-submit-checkin" class="btn-action btn-confirm-act" style="padding:10px 20px;">✓ Xác nhận Check-in</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Audio Beep for new order arrival -->
     <audio id="audio-alert" preload="auto" hidden></audio>
 
     <!-- Scripts -->
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js"></script>
-    <script src="../js/dashboard.js"></script>
+    <script src="../js/api.js?v=2"></script>
+    <script src="../js/dashboard.js?v=2"></script>
+    <script src="../js/owner-analytics.js?v=1"></script>
     <script src="../js/theme.js"></script>
 </body>
 

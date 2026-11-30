@@ -99,6 +99,78 @@ async function loadCurrentUser(sessionUser) {
     }
 }
 
+async function loadCustomerLoyaltyAndSocial() {
+    const loyHost = document.getElementById("loyalty-card-host");
+    const favHost = document.getElementById("favorites-collections-host");
+    const pollHost = document.getElementById("my-polls-host");
+    if (getToken() === "demo-session-token") return;
+
+    try {
+        const loy = await api.get("/customer/loyalty");
+        if (loyHost && loy) {
+            loyHost.hidden = false;
+            loyHost.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                    <div>
+                        <span style="font-size:0.8rem;opacity:0.85;text-transform:uppercase;letter-spacing:0.06em;">Thẻ thành viên TableReserve</span>
+                        <h3 style="margin:4px 0 0;font-size:1.35rem;">${loy.tier_badge}</h3>
+                    </div>
+                    <div style="text-align:right;">
+                        <strong style="font-size:1.7rem;">${loy.loyalty_points}</strong>
+                        <span style="font-size:0.85rem;"> điểm thưởng</span>
+                    </div>
+                </div>
+                <div class="loyalty-progress-track">
+                    <div class="loyalty-progress-fill" style="width:${loy.progress_pct || 0}%"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.82rem;opacity:0.92;flex-wrap:wrap;gap:6px;">
+                    <span>${loy.next_tier ? `Còn ${loy.points_to_next} điểm để lên hạng ${loy.next_tier}` : "Bạn đã đạt hạng cao nhất!"}</span>
+                    <span>${loy.completed_reservations || 0} lượt check-in · Dùng mã <strong>VIP100K</strong> giảm 100.000đ</span>
+                </div>
+            `;
+        }
+    } catch {
+        if (loyHost) loyHost.hidden = true;
+    }
+
+    try {
+        const favData = await api.get("/customer/favorites");
+        if (favHost) {
+            const items = favData?.items || [];
+            if (!items.length) {
+                favHost.innerHTML = `<p style="color:var(--muted);font-size:0.88rem;">Bạn chưa lưu quán nào. Bấm biểu tượng ♥ ở <a href="home.html">Trang chủ</a> để tạo bộ sưu tập.</p>`;
+            } else {
+                favHost.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">` +
+                    items.map((it) => `
+                        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--cream);">
+                            <span class="promo-code-chip" style="margin-top:0;margin-bottom:4px;">${it.collection_name}</span>
+                            <strong style="display:block;font-size:0.9rem;">${it.branch.name}</strong>
+                            <div style="font-size:0.78rem;color:var(--muted);margin:3px 0 8px;">${it.branch.address}</div>
+                            <a href="book.html?branch=${it.branch.id}" class="btn-mini-outline">Đặt bàn →</a>
+                        </div>
+                    `).join("") + `</div>`;
+            }
+        }
+    } catch {
+        // ignore
+    }
+
+    try {
+        const polls = await api.get("/customer/polls/mine");
+        if (pollHost && Array.isArray(polls) && polls.length) {
+            pollHost.innerHTML = `<h4 style="margin:12px 0 8px;">🗳 Bình chọn nhóm bạn đã tạo</h4>` +
+                polls.map((p) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                        <span><strong>${p.title}</strong> · ${p.total_votes} phiếu (${p.share_code})</span>
+                        <a href="home.html?poll=${p.share_code}" class="btn-mini-outline">Mở &amp; Chia sẻ →</a>
+                    </div>
+                `).join("");
+        }
+    } catch {
+        // ignore
+    }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
     const sessionUser = requireAuth("CUSTOMER");
     if (!sessionUser) {
@@ -115,6 +187,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const user = await loadCurrentUser(sessionUser);
     renderHeader(user);
     fillProfileForm(user);
+    void loadCustomerLoyaltyAndSocial();
     setLoading(false);
 
     const form = document.getElementById("profile-form");

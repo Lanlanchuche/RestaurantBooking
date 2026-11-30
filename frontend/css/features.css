@@ -1,0 +1,829 @@
+/**
+ * features.css — Giao diện thống nhất cho 10 tính năng nâng cấp
+ * Tương thích hoàn toàn light/dark theme trên các token CSS sẵn có.
+ */
+
+/* ===================== PROMO VOUCHER CARDS ===================== */
+.promo-card[data-voucher] {
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.promo-card[data-voucher]:hover {
+    transform: translateY(-2px);
+    border-color: var(--brand, #b83227);
+    box-shadow: 0 10px 24px rgba(138, 28, 22, 0.12);
+}
+.promo-code-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--brand-soft, #fdeae7);
+    color: var(--brand-deep, #8a1c16);
+    border: 1px dashed rgba(184, 50, 39, 0.35);
+}
+
+/* ===================== #5 SMART CONCIERGE ===================== */
+.concierge-card {
+    background: linear-gradient(135deg, var(--paper, #fff) 0%, var(--brand-soft, #fdf0ee) 100%);
+    border: 1px solid var(--line, #e8ddd3);
+    border-radius: 24px;
+    padding: 22px;
+    margin: 0 auto 28px;
+    box-shadow: 0 12px 32px rgba(38, 20, 14, 0.06);
+}
+.concierge-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.concierge-title {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+}
+.concierge-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--brand, #b83227);
+    color: #fff;
+}
+.concierge-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.concierge-input {
+    flex: 1 1 280px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--line, #ded2c7);
+    background: var(--paper, #fff);
+    color: var(--ink);
+    font: inherit;
+}
+.concierge-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+.concierge-prompt-btn {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.concierge-prompt-btn:hover {
+    border-color: var(--brand);
+    color: var(--brand-deep);
+}
+.concierge-reply {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: 0.9rem;
+    color: var(--ink);
+}
+.concierge-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+.concierge-mini-card {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.concierge-mini-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--brand);
+}
+.concierge-mini-card img {
+    width: 60px;
+    height: 60px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+.concierge-mini-info strong {
+    display: block;
+    font-size: 0.88rem;
+    color: var(--ink);
+    line-height: 1.25;
+}
+.concierge-mini-meta {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+/* ===================== #6 & #8 DISCOVERY PRO BAR + HEATMAP ===================== */
+.discovery-pro-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    border-radius: 18px;
+    background: var(--paper, #fff);
+    border: 1px solid var(--line, #e6dbd1);
+}
+.discovery-pro-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.pro-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.pro-pill-btn:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+}
+.pro-pill-btn.active {
+    background: var(--brand, #b83227);
+    border-color: var(--brand, #b83227);
+    color: #fff;
+}
+.pro-select {
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.home-heatmap-wrap {
+    margin-bottom: 20px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
+}
+.home-heatmap-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.84rem;
+}
+#home-heatmap-canvas-map {
+    height: 360px;
+    width: 100%;
+    position: relative;
+}
+.heatmap-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+.heatmap-gradient {
+    width: 84px;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #43a047, #fbc02d, #e53935);
+}
+
+/* Card overlays: Favorite heart + Poll toggle + Drive badge */
+.card-thumb-actions {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    gap: 6px;
+    z-index: 3;
+}
+.thumb-action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: rgba(24, 18, 16, 0.62);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.thumb-action-btn:hover {
+    transform: scale(1.08);
+}
+.thumb-action-btn.is-fav {
+    background: #d32f2f;
+    border-color: #fff;
+}
+.thumb-action-btn.is-poll {
+    background: #e67e22;
+    border-color: #fff;
+}
+.restaurant-thumb .rating-badge {
+    bottom: 10px;
+    top: auto;
+}
+.drive-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--brand-soft, #fdeae7);
+    color: var(--brand-deep, #8a1c16);
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+.restaurant-cta.is-waitlist {
+    background: #ef6c00;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+}
+.restaurant-cta.is-waitlist:hover {
+    background: #d85a00;
+}
+
+/* ===================== #1 INTERACTIVE SVG FLOOR PLAN ===================== */
+.feature-subpanel {
+    margin-top: 22px;
+    padding: 18px;
+    border-radius: 18px;
+    border: 1px solid var(--line, #e6dbd1);
+    background: var(--cream, #fcf8f4);
+}
+[data-theme="dark"] .feature-subpanel {
+    background: rgba(255, 255, 255, 0.03);
+}
+.feature-subpanel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.feature-subpanel-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ws-live-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+.ws-live-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2e7d32;
+}
+.floor-plan-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+.fp-leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.fp-leg-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.fp-svg-wrap {
+    background: var(--paper, #fff);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px;
+    overflow-x: auto;
+}
+.fp-svg {
+    width: 100%;
+    min-width: 520px;
+    height: auto;
+    display: block;
+}
+.fp-table {
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+.fp-table .fp-shape {
+    fill: #edf7ed;
+    stroke: #2e7d32;
+    stroke-width: 2;
+    transition: fill 0.15s ease, stroke 0.15s ease;
+}
+.fp-table:hover .fp-shape {
+    fill: #d7efd9;
+}
+.fp-table.is-selected .fp-shape {
+    fill: #b83227;
+    stroke: #7a1912;
+    stroke-width: 2.5;
+}
+.fp-table.is-selected text {
+    fill: #ffffff !important;
+}
+.fp-table.is-booked {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+.fp-table.is-booked .fp-shape {
+    fill: #eceff1;
+    stroke: #90a4ae;
+}
+.fp-table.is-undersized .fp-shape {
+    stroke-dasharray: 4 2;
+}
+
+/* ===================== #3 PRE-ORDER MENU & VIETQR ===================== */
+.preorder-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+}
+.dish-order-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--paper, #fff);
+    border: 1px solid var(--line);
+}
+.dish-order-card.is-picked {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+}
+.dish-order-info strong {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--ink);
+}
+.dish-order-price {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--brand-deep);
+}
+.dish-qty-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dish-qty-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+    cursor: pointer;
+}
+.vietqr-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px dashed var(--brand);
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.vietqr-box img {
+    width: 112px;
+    height: 112px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+}
+
+/* ===================== #9 VOUCHERS & LOYALTY ===================== */
+.voucher-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.voucher-chip-btn {
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px dashed var(--brand);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-align: left;
+}
+.voucher-chip-btn.active {
+    background: var(--brand);
+    color: #fff;
+    border-style: solid;
+}
+.voucher-input-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.booking-price-summary {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: 0.88rem;
+}
+.booking-price-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+/* ===================== #4 GROUP MIDPOINT DIJKSTRA ===================== */
+.midpoint-card {
+    margin-bottom: 22px;
+}
+.midpoint-members-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.midpoint-member-row {
+    display: grid;
+    grid-template-columns: 120px 1fr 1fr auto;
+    gap: 8px;
+    align-items: center;
+}
+@media (max-width: 720px) {
+    .midpoint-member-row {
+        grid-template-columns: 1fr;
+    }
+}
+.midpoint-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+.midpoint-result-item {
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    cursor: pointer;
+    transition: border-color 0.16s ease;
+}
+.midpoint-result-item.active,
+.midpoint-result-item:hover {
+    border-color: var(--brand);
+}
+.member-leg-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    margin: 3px 4px 0 0;
+}
+
+/* ===================== #2 QR CHECK-IN & CALENDAR ===================== */
+.tr-qr-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--cream, #fbf6f1);
+    border: 1px dashed var(--line);
+    margin: 12px 0;
+}
+.tr-qr-code-text {
+    font-family: monospace;
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--brand-deep);
+    letter-spacing: 0.04em;
+}
+.calendar-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+}
+.btn-mini-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.btn-mini-outline:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+}
+
+/* ===================== #7 WAITLIST & #8 LOYALTY ===================== */
+.waitlist-banner-card {
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #fff8e1 0%, #ffe0b2 100%);
+    border: 1px solid #ffb74d;
+    color: #5d4037;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.loyalty-hero-card {
+    margin-top: 20px;
+    padding: 20px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #6e1510 0%, #b83227 58%, #e67e22 100%);
+    color: #fff;
+    box-shadow: 0 14px 32px rgba(138, 28, 22, 0.25);
+}
+.loyalty-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+    margin: 10px 0 6px;
+}
+.loyalty-progress-fill {
+    height: 100%;
+    background: #ffe082;
+    border-radius: 999px;
+}
+
+/* ===================== #10 OWNER ANALYTICS ===================== */
+.analytics-panel {
+    margin-top: 22px;
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--paper, #fff);
+    border: 1px solid var(--line);
+}
+.analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    margin-top: 14px;
+}
+.hourly-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 140px;
+    padding-top: 14px;
+}
+.hourly-bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+}
+.hourly-bar-fill {
+    width: 100%;
+    min-height: 4px;
+    border-radius: 6px 6px 0 0;
+    background: var(--brand-soft);
+    border: 1px solid var(--brand);
+    transition: height 0.25s ease;
+}
+.hourly-bar-fill.is-peak {
+    background: var(--brand);
+}
+.hourly-bar-label {
+    font-size: 0.68rem;
+    color: var(--muted);
+}
+.occupancy-row {
+    margin-bottom: 10px;
+}
+.occupancy-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--cream);
+    overflow: hidden;
+    margin-top: 4px;
+}
+.occupancy-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #43a047, #fb8c00, #e53935);
+}
+
+/* ===================== COMPACT LEAFLET PINS, MINI RED PINS & THERMAL HEATMAP ===================== */
+.mini-red-pin-marker {
+    background: transparent !important;
+    border: none !important;
+}
+.mini-red-pin-marker svg {
+    display: block;
+    filter: drop-shadow(0 2px 3px rgba(24, 18, 16, 0.35));
+    transition: transform 0.14s ease;
+    transform-origin: center bottom;
+}
+.mini-red-pin-marker:hover svg {
+    transform: scale(1.24) translateY(-2px);
+}
+.tr-heat-canvas {
+    position: absolute;
+    pointer-events: none;
+    z-index: 350;
+    mix-blend-mode: multiply;
+}
+[data-theme="dark"] .tr-heat-canvas {
+    mix-blend-mode: normal;
+    opacity: 0.78;
+}
+.custom-leaflet-marker .map-pin-inner {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 0.72rem !important;
+    border-width: 2px !important;
+}
+.poll-studio-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+}
+.poll-picked-chip,
+.poll-search-hit,
+.poll-mine-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--paper, #fff);
+    font-size: 0.85rem;
+}
+.poll-search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 190px;
+    overflow-y: auto;
+    margin-top: 8px;
+}
+.poll-hero-summary {
+    margin-bottom: 10px;
+}
+.poll-share-box {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--cream, #fcf8f4);
+    border: 1px dashed var(--brand);
+}
+.poll-vote-card {
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--paper, #fff);
+}
+.poll-vote-card.is-leader {
+    border-color: var(--brand);
+    background: linear-gradient(135deg, var(--paper, #fff) 0%, var(--brand-soft, #fdeae7) 100%);
+}
+.poll-vote-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.poll-vote-row img {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+.poll-vote-info {
+    flex: 1 1 180px;
+}
+.poll-vote-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+}
+.poll-leader-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fbc02d;
+    color: #3e2723;
+}
+.poll-vote-bar-track {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+    margin-top: 8px;
+}
+.poll-vote-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #b83227, #e67e22);
+    transition: width 0.25s ease;
+}

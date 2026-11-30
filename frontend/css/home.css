@@ -751,6 +751,17 @@
     cursor: not-allowed;
 }
 
+.page-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 38px;
+    color: var(--muted);
+    font-weight: 700;
+    user-select: none;
+}
+
 /* --------------------------------------------------------------------------
    Chi tiết nhà hàng (mở bên dưới danh sách)
    -------------------------------------------------------------------------- */
@@ -2123,5 +2134,148 @@
 
     .route-map {
         height: 200px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Culinary Vectors on Customer Home
+   -------------------------------------------------------------------------- */
+@keyframes noodle-draw {
+    from {
+        stroke-dashoffset: 220;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+.speed-word-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+.noodle-underline {
+    position: absolute;
+    left: 0;
+    bottom: -7px;
+    width: 100%;
+    height: 11px;
+    color: var(--brand-accent);
+    pointer-events: none;
+}
+
+.noodle-underline path {
+    stroke-dasharray: 220;
+    animation: noodle-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-vec-badge {
+    position: absolute;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.76rem;
+    font-weight: 700;
+    box-shadow: var(--shadow);
+    transform: translate3d(calc(var(--mx, 0px) * 0.5), calc(var(--my, 0px) * 0.5), 0);
+    animation: photo-float 7.5s ease-in-out infinite;
+}
+
+.hero-vec-badge svg {
+    width: 30px;
+    height: 30px;
+    color: var(--brand);
+    flex-shrink: 0;
+}
+
+.hero-vec-badge.vec-pho {
+    top: -10px;
+    right: -4px;
+    animation-delay: -1s;
+}
+
+.hero-vec-badge.vec-cloche {
+    left: -10px;
+    bottom: 18%;
+    animation-delay: -4s;
+}
+
+.culinary-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 28px 0 4px;
+    color: var(--brand);
+}
+
+.culinary-divider-line {
+    flex: 1;
+    height: 1px;
+    border-top: 1.5px dashed rgba(179, 38, 30, 0.24);
+}
+
+.culinary-divider-icons {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+}
+
+.divider-vec {
+    width: 24px;
+    height: 24px;
+    opacity: 0.85;
+}
+
+.divider-vec.is-accent {
+    color: var(--brand-accent);
+}
+
+.divider-vec.spin-slow {
+    animation: spice-spin 22s linear infinite;
+}
+
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.chip-food-svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chip-btn:hover .chip-food-svg,
+.chip-btn.active .chip-food-svg {
+    transform: translateY(-2px) rotate(-6deg) scale(1.08);
+}
+
+@media (max-width: 768px) {
+    .hero-vec-badge {
+        display: none;
+    }
+    .culinary-divider-icons {
+        gap: 12px;
+        padding: 5px 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .noodle-underline path,
+    .hero-vec-badge,
+    .divider-vec.spin-slow {
+        animation: none !important;
     }
 }

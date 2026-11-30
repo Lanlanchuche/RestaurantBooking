@@ -275,6 +275,13 @@ def _build_reservation_dict(r: models.Reservation) -> Dict[str, Any]:
         "customer_phone": customer_phone,
         "customer_email": customer_email,
         "table_number": r.table_number,
+        "seating_area": getattr(r, "seating_area", None),
+        "checkin_code": models.ensure_checkin_code(r.id, getattr(r, "checkin_code", None)),
+        "pre_ordered_dishes": getattr(r, "pre_ordered_dishes", []) or [],
+        "voucher_code": getattr(r, "voucher_code", None),
+        "discount_amount": int(getattr(r, "discount_amount", 0) or 0),
+        "estimated_total": int(getattr(r, "estimated_total", 0) or 0),
+        "deposit_amount": int(getattr(r, "deposit_amount", 0) or 0),
         "guest_count": r.guest_count,
         "reservation_time": r.reservation_time.isoformat() if r.reservation_time else None,
         "special_requests": r.special_request,
@@ -354,6 +361,7 @@ async def list_reservations(
 @router.patch("/me/reservations/{reservation_id}/confirm")
 async def confirm_res(
     reservation_id: int,
+    data: Optional[schemas.ReservationConfirm] = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_restaurant_owner)
 ):
@@ -363,6 +371,7 @@ async def confirm_res(
 
     Args:
         reservation_id: ID đơn đặt bàn.
+        data: (Tùy chọn) số bàn chỉ định.
         db: SQLAlchemy session.
         current_user: Người dùng (chủ nhà hàng).
     """
@@ -388,7 +397,10 @@ async def confirm_res(
             detail="Không tìm thấy đơn đặt bàn hoặc không thuộc nhà hàng của bạn"
         )
 
-    reservation = await reservation_service.confirm_reservation(db, reservation_id)
+    table_no = data.table_number if data is not None else None
+    reservation = await reservation_service.confirm_reservation(
+        db, reservation_id, table_number=table_no
+    )
     return _build_reservation_dict(reservation)
 
 
