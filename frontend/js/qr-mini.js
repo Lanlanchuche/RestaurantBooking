@@ -66,17 +66,25 @@
 
         const text = String(payloadText || codeLabel || "TR-CHECKIN");
         if (typeof window.QRCode === "function") {
+            const opts = {
+                width: 152,
+                height: 152,
+                colorDark: "#181210",
+                colorLight: "#ffffff",
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0,
+            };
             try {
-                new window.QRCode(wrap, {
-                    text,
-                    width: 152,
-                    height: 152,
-                    colorDark: "#181210",
-                    colorLight: "#ffffff",
-                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0,
-                });
+                new window.QRCode(wrap, { ...opts, text });
             } catch {
-                renderFallbackSvg(wrap, text);
+                wrap.innerHTML = "";
+                const fallbackMatch = text.match(/TR-\d+(?:-[A-Z0-9]+)?/i);
+                const shortText = fallbackMatch ? fallbackMatch[0] : String(codeLabel || "TR-CHECKIN").slice(0, 32);
+                try {
+                    new window.QRCode(wrap, { ...opts, text: shortText });
+                } catch {
+                    wrap.innerHTML = "";
+                    renderFallbackSvg(wrap, text);
+                }
             }
         } else {
             renderFallbackSvg(wrap, text);

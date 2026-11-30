@@ -386,4 +386,4 @@ class ConciergeRequest(BaseModel):
 
 
 class CheckinRequest(BaseModel):
-    code: str = Field(..., min_length=1, max_length=40)
+    code: str = Field(..., min_length=1, max_length=500)
