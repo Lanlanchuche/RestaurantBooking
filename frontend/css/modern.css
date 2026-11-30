@@ -1747,6 +1747,26 @@ img {
     font-weight: 600;
 }
 
+.time-slot-btn.is-past,
+.time-slot-btn:disabled {
+    opacity: 0.42;
+    text-decoration: line-through;
+    cursor: not-allowed;
+    background: var(--cream);
+    color: var(--muted);
+    border-color: var(--line);
+    box-shadow: none;
+}
+
+.time-slot-btn.is-past:hover,
+.time-slot-btn:disabled:hover {
+    opacity: 0.42;
+    background: var(--cream);
+    color: var(--muted);
+    border-color: var(--line);
+    transform: none;
+}
+
 .guest-picker-box {
     padding: 14px 16px;
     border: 1px solid var(--line);

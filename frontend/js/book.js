@@ -900,6 +900,55 @@ function filterBranches(keyword) {
 }
 
 /**
+ * Kiểm tra xem (dateStr, timeStr) có đã trôi qua so với hiện tại hay chưa.
+ */
+function isSlotInPast(dateStr, timeStr) {
+    if (!dateStr) return false;
+    const todayStr = getDateStringOffset(0);
+    if (dateStr < todayStr) return true;
+    if (dateStr > todayStr) return false;
+    if (!timeStr || !timeStr.includes(":")) return false;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const [hh, mm] = timeStr.split(":").map(Number);
+    if (!y || !m || !d || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
+    const slotDt = new Date(y, m - 1, d, hh, mm, 0, 0);
+    return slotDt.getTime() <= Date.now();
+}
+
+/**
+ * Khóa các khung giờ đã qua khi chọn ngày hôm nay (hoặc chưa chọn ngày nhưng đang ở hôm nay).
+ */
+function syncPastTimeSlots() {
+    const activeDate = bookingState.date || getDateStringOffset(0);
+    let invalidatedSelected = false;
+
+    document.querySelectorAll(".time-slot-btn").forEach((btn) => {
+        const slotTime = (btn.dataset.time || btn.textContent || "").trim();
+        const past = isSlotInPast(activeDate, slotTime);
+        btn.disabled = past;
+        btn.classList.toggle("is-past", past);
+        btn.setAttribute("aria-disabled", String(past));
+        if (past) {
+            btn.title = "Khung giờ này đã qua";
+            if (btn.classList.contains("selected") || btn.classList.contains("active")) {
+                btn.classList.remove("selected", "active");
+                if (bookingState.time === slotTime) {
+                    invalidatedSelected = true;
+                }
+            }
+        } else {
+            btn.removeAttribute("title");
+        }
+    });
+
+    if (invalidatedSelected || (bookingState.time && isSlotInPast(activeDate, bookingState.time))) {
+        bookingState.time = "";
+        bookingState._timeTouched = false;
+        updateSummary();
+    }
+}
+
+/**
  * Khởi tạo chọn ngày và giờ (Step 2)
  */
 function initDateTimeSection() {
@@ -914,6 +963,7 @@ function initDateTimeSection() {
             bookingState.date = e.target.value;
             bookingState._dateTouched = !!e.target.value;
             document.querySelectorAll(".quick-chip-btn").forEach((b) => b.classList.remove("active"));
+            syncPastTimeSlots();
             updateSummary();
         });
     }
@@ -937,6 +987,7 @@ function initDateTimeSection() {
                 bookingState._dateTouched = true;
                 if (dateInput) dateInput.value = targetDate;
             }
+            syncPastTimeSlots();
             updateSummary();
         });
     });
@@ -944,6 +995,7 @@ function initDateTimeSection() {
     // Time slot buttons — hỗ trợ toggle bỏ chọn khi nhấn lần 2
     document.querySelectorAll(".time-slot-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
+            if (btn.disabled || btn.classList.contains("is-past")) return;
             const wasSelected = btn.classList.contains("selected");
             document.querySelectorAll(".time-slot-btn").forEach((b) => b.classList.remove("selected"));
 
@@ -959,6 +1011,9 @@ function initDateTimeSection() {
             updateSummary();
         });
     });
+
+    syncPastTimeSlots();
+    window.setInterval(syncPastTimeSlots, 30000);
 }
 
 /**
@@ -1137,6 +1192,12 @@ async function handleBookingSubmit() {
         return;
     }
 
+    if (isSlotInPast(bookingState.date, bookingState.time)) {
+        syncPastTimeSlots();
+        showToast("Không thể đặt bàn vào khung giờ đã qua. Vui lòng chọn giờ sau thời điểm hiện tại.", "danger");
+        return;
+    }
+
     const nameInput = document.getElementById("book-cust-name");
     const phoneInput = document.getElementById("book-cust-phone");
 
@@ -1163,7 +1224,7 @@ async function handleBookingSubmit() {
     const specialReqEl = document.getElementById("book-special-req");
     const reservationPayload = {
         branch_id: bookingState.selectedBranch.id,
-        reservation_time: `${bookingState.date}T${bookingState.time}:00`,
+        reservation_time: `${bookingState.date}T${bookingState.time}:00+07:00`,
         guest_count: bookingState.guestCount,
         table_number: bookingState.tableNumber || undefined,
         seating_area: bookingState.seatingArea || undefined,

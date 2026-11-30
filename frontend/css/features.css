@@ -658,17 +658,71 @@
 
 /* ===================== #10 OWNER ANALYTICS ===================== */
 .analytics-panel {
-    margin-top: 22px;
+    margin-top: 20px;
     padding: 20px;
-    border-radius: 20px;
+    border-radius: 18px;
     background: var(--paper, #fff);
     border: 1px solid var(--line);
 }
+.analytics-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+@media (max-width: 900px) {
+    .analytics-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.analytics-kpi-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--cream, #fbf6f1);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.analytics-kpi-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+.analytics-kpi-val {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .analytics-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
     margin-top: 14px;
+}
+.analytics-box {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper, #fff);
+}
+.analytics-box-title {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 10px;
+}
+.analytics-empty-note {
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin: 4px 0 0;
 }
 .hourly-chart {
     display: flex;
@@ -686,6 +740,10 @@
     justify-content: flex-end;
     gap: 4px;
 }
+.hourly-bar-val {
+    font-size: 0.68rem;
+    font-weight: 700;
+}
 .hourly-bar-fill {
     width: 100%;
     min-height: 4px;
@@ -701,19 +759,67 @@
     font-size: 0.68rem;
     color: var(--muted);
 }
+.occupancy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
 .occupancy-row {
-    margin-bottom: 10px;
+    margin: 0;
+}
+.occupancy-row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.84rem;
+}
+.occupancy-branch-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.occupancy-meta {
+    flex-shrink: 0;
+    white-space: nowrap;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.8rem;
 }
 .occupancy-track {
     height: 8px;
     border-radius: 999px;
     background: var(--cream);
     overflow: hidden;
-    margin-top: 4px;
+    margin-top: 5px;
 }
 .occupancy-fill {
     height: 100%;
     background: linear-gradient(90deg, #43a047, #fb8c00, #e53935);
+}
+.waitlist-owner-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 8px;
+    gap: 12px;
+}
+.waitlist-owner-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 0.86rem;
+}
+.waitlist-owner-meta {
+    color: var(--muted);
+    font-size: 0.78rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ===================== COMPACT LEAFLET PINS, MINI RED PINS & THERMAL HEATMAP ===================== */
@@ -846,33 +952,29 @@
 /* =========================================================
    #2 OWNER CAMERA QR SCANNER
    ========================================================= */
+.sr-only-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
 .qr-scanner-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
 }
-.qr-scanner-actions .btn-action,
-.qr-scanner-actions .btn-ghost,
-.qr-upload-btn {
-    padding: 8px 13px;
-    font-size: 0.84rem;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-}
-.qr-upload-btn {
-    border: 1px dashed var(--brand, #b83227);
-    color: var(--brand, #b83227);
-    font-weight: 600;
-}
 .qr-scanner-stage {
     position: relative;
     width: 100%;
-    max-width: 360px;
-    aspect-ratio: 4 / 3;
+    max-width: 380px;
     margin: 0 auto 12px;
     border-radius: 14px;
     overflow: hidden;
@@ -882,18 +984,51 @@
 }
 #qr-video {
     width: 100%;
-    height: 100%;
+    aspect-ratio: 4 / 3;
     object-fit: cover;
     display: block;
 }
 .qr-reticle {
     position: absolute;
-    inset: 14%;
+    top: 12%;
+    left: 16%;
+    right: 16%;
+    bottom: 24%;
     border: 2px solid rgba(255, 255, 255, 0.88);
     border-radius: 14px;
     box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.36);
     pointer-events: none;
     overflow: hidden;
+}
+.qr-camera-toolbar {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    background: rgba(20, 17, 15, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.qr-camera-toolbar .owner-btn-subtle {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.22);
+}
+.qr-photo-preview-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 0 auto 10px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--cream, #fbf6f1);
+    border: 1px solid var(--line);
+}
+.qr-photo-preview-wrap img {
+    max-width: 100%;
+    max-height: 190px;
+    border-radius: 8px;
+    object-fit: contain;
+    display: block;
 }
 .qr-laser-line {
     position: absolute;

@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 
 MIN_GUEST_COUNT = 1
 CANCELLATION_LIMIT_HOURS = 24
+VN_TZ = timezone(timedelta(hours=7))
 
 
 
@@ -72,24 +73,22 @@ async def _get_branch_lock(branch_id: int) -> asyncio.Lock:
 
 def _utc_now() -> datetime:
     """
-    Trả về thời gian UTC hiện tại.
-
-    Database của project đang sử dụng datetime không có timezone,
-    vì vậy kết quả được chuyển về naive datetime.
+    Trả về thời gian hiện tại theo múi giờ Việt Nam (UTC+7, naive)
+    để khớp với giờ đặt bàn địa phương do người dùng gửi lên.
     """
 
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(VN_TZ).replace(tzinfo=None)
 
 
 def _normalize_datetime(value: datetime) -> datetime:
     """
-    Chuẩn hóa datetime về UTC naive datetime.
+    Chuẩn hóa datetime về giờ Việt Nam (UTC+7, naive).
     """
 
     if value.tzinfo is None:
         return value
 
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(VN_TZ).replace(tzinfo=None)
 
 
 # =========================================================
@@ -295,7 +294,7 @@ async def create_reservation(
     if reservation_time <= _utc_now():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Thời gian đặt bàn phải ở trong tương lai.",
+            detail="Không thể đặt bàn vào khung giờ đã qua. Vui lòng chọn thời gian lớn hơn hiện tại.",
         )
 
     # -----------------------------------------------------

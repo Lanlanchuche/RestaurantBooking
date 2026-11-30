@@ -85,17 +85,17 @@ function fmtReservationTime(value) {
 function fmtStatusBadge(status) {
     switch (status) {
         case "PENDING":
-            return `<span class="status-badge pending">⏳ Chờ duyệt</span>`;
+            return `<span class="status-badge pending"><span class="status-dot"></span><span>Chờ duyệt</span></span>`;
         case "CONFIRMED":
-            return `<span class="status-badge confirmed">✓ Đã xác nhận</span>`;
+            return `<span class="status-badge confirmed"><span class="status-dot"></span><span>Đã duyệt</span></span>`;
         case "COMPLETED":
-            return `<span class="status-badge confirmed">🏁 Đã check-in</span>`;
+            return `<span class="status-badge completed"><span class="status-dot"></span><span>Hoàn tất</span></span>`;
         case "REJECTED":
-            return `<span class="status-badge rejected">✕ Từ chối</span>`;
+            return `<span class="status-badge rejected"><span class="status-dot"></span><span>Từ chối</span></span>`;
         case "CANCELLED":
-            return `<span class="status-badge cancelled">⊘ Đã hủy</span>`;
+            return `<span class="status-badge cancelled"><span class="status-dot"></span><span>Đã hủy</span></span>`;
         default:
-            return `<span class="status-badge">${escHtml(status || "MỚI")}</span>`;
+            return `<span class="status-badge"><span class="status-dot"></span><span>${escHtml(status || "Mới")}</span></span>`;
     }
 }
 
@@ -302,8 +302,7 @@ function buildReservationRow(r) {
     let reqHtml = "";
     if (specialReqs) {
         reqHtml = `<div class="special-req-tag" title="${escHtml(specialReqs)}">
-            <span>📝</span>
-            <span style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(specialReqs)}</span>
+            <span style="max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(specialReqs)}</span>
         </div>`;
     }
 
@@ -313,24 +312,16 @@ function buildReservationRow(r) {
     let actionsHtml = "";
     if (r.status === "PENDING") {
         actionsHtml = `
-            <button type="button" class="btn-action btn-confirm-act" data-action="confirm" data-id="${escHtml(r.id)}" title="Xác nhận đặt bàn">
-                <span>✓ Duyệt</span>
-            </button>
-            <button type="button" class="btn-action btn-reject-act" data-action="reject" data-id="${escHtml(r.id)}" title="Từ chối đặt bàn">
-                <span>✕ Từ chối</span>
-            </button>
+            <button type="button" class="btn-action btn-confirm-act" data-action="confirm" data-id="${escHtml(r.id)}" title="Xác nhận đặt bàn">Duyệt</button>
+            <button type="button" class="btn-action btn-reject-act" data-action="reject" data-id="${escHtml(r.id)}" title="Từ chối đặt bàn">Từ chối</button>
         `;
     } else if (r.status === "CONFIRMED") {
         actionsHtml = `
-            <button type="button" class="btn-action btn-confirm-act" data-action="complete" data-id="${escHtml(r.id)}" title="Khách đã tới nhận bàn (Check-in)">
-                <span>🏁 Check-in</span>
-            </button>
+            <button type="button" class="btn-action btn-confirm-act" data-action="complete" data-id="${escHtml(r.id)}" title="Khách đã tới nhận bàn (Check-in)">Check-in</button>
         `;
     }
     actionsHtml += `
-        <button type="button" class="btn-action btn-detail-act" data-action="detail" data-id="${escHtml(r.id)}" title="Xem thông tin chi tiết">
-            <span>👁 Chi tiết</span>
-        </button>
+        <button type="button" class="btn-action btn-detail-act" data-action="detail" data-id="${escHtml(r.id)}" title="Xem thông tin chi tiết">Chi tiết</button>
     `;
 
     return `
@@ -344,18 +335,18 @@ function buildReservationRow(r) {
             <td>
                 <div class="res-cust-name">${escHtml(r.customer_name || "Khách hàng")}</div>
                 <div class="res-cust-contact">
-                    <a href="tel:${escHtml(r.customer_phone || '')}" class="res-cust-phone">📞 ${escHtml(r.customer_phone || "Chưa có SĐT")}</a>
+                    <a href="tel:${escHtml(r.customer_phone || '')}" class="res-cust-phone">${escHtml(r.customer_phone || "Chưa có SĐT")}</a>
                 </div>
             </td>
             <td>
-                <div class="res-branch-badge">${escHtml(r.branch_name || (r.branch && r.branch.name) || "Chi nhánh chính")}</div>
-                <div class="res-table-badge">Bàn số ${escHtml(r.table_number || "Tự động")}</div>
+                <div class="res-branch-badge" title="${escHtml(r.branch_name || (r.branch && r.branch.name) || "Chi nhánh chính")}">${escHtml(r.branch_name || (r.branch && r.branch.name) || "Chi nhánh chính")}</div>
+                <div class="res-table-badge">Bàn ${escHtml(r.table_number || "Tự động")}</div>
             </td>
             <td>
                 <div class="res-time-main">${escHtml(fmtReservationTime(r.reservation_time))}</div>
             </td>
             <td>
-                <span class="res-guests-badge">👥 ${escHtml(r.guest_count || 1)} khách</span>
+                <span class="res-guests-badge">${escHtml(r.guest_count || 1)} khách</span>
             </td>
             <td>
                 ${dishesHtml || `<span style="font-size:0.8rem; color:var(--muted);">Không đặt trước</span>`}
@@ -436,7 +427,7 @@ function populateBranchFilter() {
     }
 
     // Giữ lại option "Tất cả"
-    branchSelect.innerHTML = `<option value="ALL">🏢 Tất cả chi nhánh</option>`;
+    branchSelect.innerHTML = `<option value="ALL">Tất cả chi nhánh</option>`;
     branchesMap.forEach((name, id) => {
         const opt = document.createElement("option");
         opt.value = id;
@@ -627,7 +618,7 @@ function openDetailModal(res) {
     if (dishes.length > 0) {
         dishesBox.innerHTML = dishes.map((d) => `
             <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); font-size:0.88rem;">
-                <span>🍴 ${escHtml(d.name || d)}</span>
+                <span>${escHtml(d.name || d)}</span>
                 <span style="font-weight:700; color:var(--wine);">${d.price ? (d.price * (d.quantity || 1)).toLocaleString("vi-VN") + " đ" : (d.quantity ? `×${d.quantity}` : "1")}</span>
             </div>
         `).join("");

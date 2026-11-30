@@ -12,7 +12,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/custom.css">
+    <link rel="stylesheet" href="../css/custom.css?v=2">
     <link rel="stylesheet" href="../css/modern.css">
 </head>
 
@@ -29,29 +29,21 @@
                 </div>
             </div>
             <button type="button" id="btn-branches-logout" class="btn-ghost dash-logout">Đăng xuất</button>
-            <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">🌙</button>
+            <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">◐</button>
         </header>
 
-        <!-- Thanh Navigation chính: Trang chủ, Đơn đặt bàn, Quản lý chi nhánh -->
+        <!-- Thanh Navigation chính -->
         <nav class="restaurant-nav-bar" aria-label="Thanh điều hướng">
             <div class="restaurant-nav-items">
                 <a href="../index.html" class="nav-item-link" title="Về trang chủ TableReserve">
-                    <span class="nav-item-icon">🏠</span>
                     <span class="nav-item-text">Trang chủ</span>
                 </a>
                 <a href="dashboard.html" class="nav-item-link">
-                    <span class="nav-item-icon">📋</span>
-                    <span class="nav-item-text">Đơn Đặt Bàn</span>
+                    <span class="nav-item-text">Đơn đặt bàn</span>
                 </a>
                 <a href="branches.html" class="nav-item-link active" aria-current="page">
-                    <span class="nav-item-icon">🏢</span>
-                    <span class="nav-item-text">Quản Lý Chi Nhánh</span>
+                    <span class="nav-item-text">Quản lý chi nhánh</span>
                 </a>
-            </div>
-            <div class="restaurant-nav-actions">
-                <button type="button" id="btn-quick-add-branch" class="btn-primary" style="padding:8px 18px; font-size:0.88rem;">
-                    <span>+ Thêm Chi Nhánh</span>
-                </button>
             </div>
         </nav>
 
@@ -59,88 +51,85 @@
         <main>
             <!-- Hero Header Bar -->
             <section class="restaurant-hero-bar" aria-labelledby="branches-heading">
-                <div>
-                    <h1 id="branches-heading" class="restaurant-hero-title">Quản Lý Mạng Lưới Chi Nhánh</h1>
+                <div class="restaurant-hero-copy">
+                    <h1 id="branches-heading" class="restaurant-hero-title">Quản lý mạng lưới chi nhánh</h1>
                     <p class="restaurant-hero-lead">
-                        Thiết lập danh sách cơ sở, quản lý bàn trống và định vị tọa độ GPS trên bản đồ OpenStreetMap để thuật toán Dijkstra chỉ đường chính xác cho khách.
+                        Quản lý danh sách cơ sở, số bàn trống và tọa độ bản đồ để chỉ đường chính xác cho khách.
                     </p>
                 </div>
                 <div class="restaurant-hero-actions">
-                    <button type="button" id="btn-refresh-branches" class="btn-ghost" style="padding:9px 18px; font-size:0.9rem;">
-                        <span>🔄 Tải lại</span>
+                    <button type="button" id="btn-refresh-branches" class="owner-btn owner-btn-subtle">
+                        <span>Tải lại</span>
                     </button>
-                    <button type="button" id="btn-open-create-branch" class="btn-primary" style="padding:9px 22px; font-size:0.9rem;">
-                        <span>+ Thêm Chi Nhánh Mới</span>
+                    <button type="button" id="btn-open-create-branch" class="owner-btn owner-btn-primary">
+                        <span>+ Thêm chi nhánh</span>
                     </button>
                 </div>
             </section>
 
-            <!-- Branch Network Statistics -->
-            <section class="stats-grid" style="margin-top:20px;" aria-label="Thống kê hệ thống chi nhánh">
+            <!-- Branch Network Statistics (4 cột đều) -->
+            <section class="stats-grid stats-grid-4" style="margin-top:18px;" aria-label="Thống kê hệ thống chi nhánh">
                 <div class="stat-box">
                     <div class="stat-header">
-                        <p class="stat-label">Tổng số cơ sở</p>
-                        <span class="stat-icon" aria-hidden="true">🏢</span>
+                        <p class="stat-label">Tổng cơ sở</p>
                     </div>
                     <div id="stat-branch-total" class="stat-value">0</div>
-                    <span class="stat-subtext">Đang hoạt động trong hệ thống</span>
+                    <span class="stat-subtext">Đang hoạt động</span>
                 </div>
 
                 <div class="stat-box">
                     <div class="stat-header">
-                        <p class="stat-label">Tổng số bàn phục vụ</p>
-                        <span class="stat-icon" aria-hidden="true">🪑</span>
+                        <p class="stat-label">Tổng số bàn</p>
                     </div>
                     <div id="stat-total-tables" class="stat-value">0</div>
-                    <span class="stat-subtext">Sức chứa tối đa toàn mạng lưới</span>
+                    <span class="stat-subtext">Sức chứa tối đa</span>
                 </div>
 
                 <div class="stat-box confirmed">
                     <div class="stat-header">
-                        <p class="stat-label">Bàn đang trống</p>
-                        <span class="stat-icon" aria-hidden="true">🟢</span>
+                        <p class="stat-label">Bàn trống</p>
                     </div>
                     <div id="stat-avail-tables" class="stat-value">0</div>
-                    <span class="stat-subtext">Sẵn sàng nhận đặt bàn mới</span>
+                    <span class="stat-subtext">Sẵn sàng nhận khách</span>
                 </div>
 
                 <div class="stat-box pending">
                     <div class="stat-header">
-                        <p class="stat-label">Bàn đang phục vụ</p>
-                        <span class="stat-icon" aria-hidden="true">🟠</span>
+                        <p class="stat-label">Đang phục vụ</p>
                     </div>
                     <div id="stat-occupied-tables" class="stat-value">0</div>
-                    <span class="stat-subtext">Đã có khách hoặc giữ chỗ</span>
+                    <span class="stat-subtext">Đã giữ chỗ</span>
                 </div>
             </section>
 
             <!-- Split Interactive Layout: List on Left, Map on Right -->
-            <div class="branch-grid-layout" style="margin-top:26px;">
+            <div class="branch-grid-layout" style="margin-top:22px;">
                 <!-- Column 1: Branch List with Search -->
                 <section class="branch-list-col" aria-label="Danh sách các chi nhánh">
                     <!-- Search & Filter bar -->
-                    <div class="dashboard-controls" style="padding:12px 18px;">
-                        <div class="search-input-wrap" style="flex:1;">
-                            <span class="search-icon" aria-hidden="true">🔍</span>
-                            <input type="search" id="input-search-branch" placeholder="Tìm theo tên chi nhánh, đường, quận..." aria-label="Tìm kiếm chi nhánh">
+                    <div class="dashboard-controls" style="padding:12px 16px;">
+                        <div class="controls-row-filters" style="width:100%;">
+                            <div class="search-input-wrap" style="flex:1; min-width:180px;">
+                                <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input type="search" id="input-search-branch" placeholder="Tìm theo tên chi nhánh, đường, quận..." aria-label="Tìm kiếm chi nhánh">
+                            </div>
+                            <select id="filter-branch-status" class="select-custom" aria-label="Lọc tình trạng bàn">
+                                <option value="ALL">Tất cả tình trạng</option>
+                                <option value="AVAILABLE">Còn bàn trống (&gt;0)</option>
+                                <option value="FULL">Đã hết bàn (=0)</option>
+                            </select>
                         </div>
-                        <select id="filter-branch-status" class="select-custom" aria-label="Lọc tình trạng bàn">
-                            <option value="ALL">Tất cả tình trạng</option>
-                            <option value="AVAILABLE">Còn bàn trống (&gt;0)</option>
-                            <option value="FULL">Đã hết bàn (=0)</option>
-                        </select>
                     </div>
 
                     <!-- Branch Cards Container -->
-                    <div id="branches-container" style="display:flex; flex-direction:column; gap:16px;">
+                    <div id="branches-container" style="display:flex; flex-direction:column; gap:14px;">
                         <!-- Cards injected dynamically by branches.js -->
                     </div>
 
                     <!-- Empty state -->
                     <div id="branches-empty-state" class="table-empty-state" hidden>
-                        <div class="table-empty-icon" aria-hidden="true">🏬</div>
                         <h3 class="table-empty-text">Chưa có chi nhánh nào</h3>
-                        <p class="table-empty-sub">Hãy bấm "+ Thêm Chi Nhánh Mới" để bắt đầu mở rộng mạng lưới cơ sở của bạn.</p>
+                        <p class="table-empty-sub">Bấm "+ Thêm chi nhánh" để tạo cơ sở mới.</p>
                     </div>
                 </section>
 
@@ -148,17 +137,14 @@
                 <aside class="branch-map-col" aria-label="Bản đồ mạng lưới chi nhánh">
                     <div class="branch-map-card">
                         <div class="branch-map-header">
-                            <h2 class="branch-map-title">
-                                <span>🗺</span>
-                                <span>Bản Đồ Mạng Lưới Chi Nhánh</span>
-                            </h2>
-                            <button type="button" id="btn-fit-map-bounds" class="btn-ghost" style="padding:4px 10px; font-size:0.8rem;" title="Thu phóng vừa vặn tất cả chi nhánh">
-                                ⤢ Toàn cảnh
+                            <h2 class="branch-map-title">Bản đồ mạng lưới chi nhánh</h2>
+                            <button type="button" id="btn-fit-map-bounds" class="btn-action btn-detail-act" title="Thu phóng vừa vặn tất cả chi nhánh">
+                                Toàn cảnh
                             </button>
                         </div>
                         <div id="branches-main-map" role="region" aria-label="Bản đồ định vị các chi nhánh"></div>
                         <div class="coord-picker-hint">
-                            <span>💡 <em>Nhấp vào bất kỳ marker nào trên bản đồ để xem nhanh thông tin hoặc chọn cơ sở tương ứng.</em></span>
+                            <span>Nhấp vào bất kỳ điểm ghim nào trên bản đồ để xem nhanh thông tin hoặc chọn cơ sở tương ứng.</span>
                         </div>
                     </div>
                 </aside>
@@ -299,7 +285,7 @@
     <!-- Core JS -->
     <script src="../js/auth.js"></script>
     <script src="../js/api.js?v=2"></script>
-    <script src="../js/branches.js"></script>
+    <script src="../js/branches.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 

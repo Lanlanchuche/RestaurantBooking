@@ -356,8 +356,8 @@ function renderBranchList() {
                 <div class="branch-item-header">
                     <div>
                         <h3 class="branch-item-name">${escHtml(b.name)}</h3>
-                        <p class="branch-item-addr">📍 ${escHtml(b.address)}</p>
-                        ${b.phone ? `<p style="margin:2px 0 0; font-size:0.82rem; color:var(--muted);">📞 Hotline: ${escHtml(b.phone)}</p>` : ""}
+                        <p class="branch-item-addr">${escHtml(b.address)}</p>
+                        ${b.phone ? `<p style="margin:3px 0 0; font-size:0.82rem; color:var(--muted);">Hotline: ${escHtml(b.phone)}</p>` : ""}
                     </div>
                     <span class="branch-coords-pill" title="Tọa độ GPS">
                         ${Number(b.latitude).toFixed(4)}, ${Number(b.longitude).toFixed(4)}
@@ -390,15 +390,15 @@ function renderBranchList() {
                 </div>
 
                 <footer class="branch-item-footer">
-                    <button type="button" class="btn-ghost" data-action="locate" data-id="${escHtml(b.id)}" style="padding:4px 10px; font-size:0.82rem;">
-                        📍 Xem trên bản đồ
+                    <button type="button" class="btn-action btn-detail-act" data-action="locate" data-id="${escHtml(b.id)}">
+                        Xem bản đồ
                     </button>
                     <div class="branch-actions">
-                        <button type="button" class="btn-ghost" data-action="edit" data-id="${escHtml(b.id)}" style="border:1px solid var(--line); padding:6px 14px; font-size:0.84rem;">
-                            ✏ Sửa
+                        <button type="button" class="btn-action btn-detail-act" data-action="edit" data-id="${escHtml(b.id)}">
+                            Sửa
                         </button>
-                        <button type="button" class="btn-danger" data-action="delete" data-id="${escHtml(b.id)}" style="padding:6px 14px; font-size:0.84rem;">
-                            🗑 Xóa
+                        <button type="button" class="btn-action btn-reject-act" data-action="delete" data-id="${escHtml(b.id)}">
+                            Xóa
                         </button>
                     </div>
                 </footer>
