@@ -827,3 +827,102 @@
     background: linear-gradient(90deg, #b83227, #e67e22);
     transition: width 0.25s ease;
 }
+
+/* =========================================================
+   #2 OWNER CAMERA QR SCANNER
+   ========================================================= */
+.qr-scanner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.qr-scanner-actions .btn-action,
+.qr-scanner-actions .btn-ghost,
+.qr-upload-btn {
+    padding: 8px 13px;
+    font-size: 0.84rem;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.qr-upload-btn {
+    border: 1px dashed var(--brand, #b83227);
+    color: var(--brand, #b83227);
+    font-weight: 600;
+}
+.qr-scanner-stage {
+    position: relative;
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 4 / 3;
+    margin: 0 auto 12px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #14110f;
+    border: 2px solid var(--brand, #b83227);
+    box-shadow: 0 10px 26px rgba(24, 18, 16, 0.22);
+}
+#qr-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.qr-reticle {
+    position: absolute;
+    inset: 14%;
+    border: 2px solid rgba(255, 255, 255, 0.88);
+    border-radius: 14px;
+    box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.36);
+    pointer-events: none;
+    overflow: hidden;
+}
+.qr-laser-line {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    height: 2.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #ff6b4a, #ffd54f, #ff6b4a, transparent);
+    box-shadow: 0 0 10px rgba(255, 107, 74, 0.9);
+    animation: qrLaserSweep 2s ease-in-out infinite;
+}
+@keyframes qrLaserSweep {
+    0% { top: 8%; }
+    50% { top: 88%; }
+    100% { top: 8%; }
+}
+.qr-scan-status {
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    margin-bottom: 10px;
+}
+.qr-scan-status.info {
+    background: rgba(184, 50, 39, 0.08);
+    color: var(--ink, #1f1a17);
+    border: 1px solid rgba(184, 50, 39, 0.22);
+}
+.qr-scan-status.success {
+    background: rgba(22, 163, 74, 0.12);
+    color: #166534;
+    border: 1px solid rgba(22, 163, 74, 0.3);
+}
+.qr-scan-status.error {
+    background: rgba(220, 38, 38, 0.1);
+    color: #991b1b;
+    border: 1px solid rgba(220, 38, 38, 0.25);
+}
+.qr-auto-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--muted, #6b5e55);
+    cursor: pointer;
+    user-select: none;
+}

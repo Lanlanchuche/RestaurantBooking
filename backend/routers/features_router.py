@@ -188,7 +188,21 @@ async def owner_qr_checkin(
     if not restaurant:
         raise HTTPException(status_code=403, detail="Bạn chưa có hồ sơ nhà hàng.")
 
-    raw_code = (payload.code or "").strip().upper()
+    raw_input = (payload.code or "").strip()
+    if raw_input.startswith("{"):
+        try:
+            parsed_qr = json.loads(raw_input)
+            if isinstance(parsed_qr, dict):
+                raw_input = str(
+                    parsed_qr.get("code")
+                    or parsed_qr.get("checkin_code")
+                    or parsed_qr.get("id")
+                    or raw_input
+                ).strip()
+        except Exception:
+            pass
+
+    raw_code = raw_input.upper()
     q = db.query(models.Reservation).join(models.Branch).filter(models.Branch.restaurant_id == restaurant.id)
 
     res = q.filter(models.Reservation.checkin_code == raw_code).first()

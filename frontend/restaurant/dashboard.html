@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/custom.css">
     <link rel="stylesheet" href="../css/modern.css">
-    <link rel="stylesheet" href="../css/features.css?v=1">
+    <link rel="stylesheet" href="../css/features.css?v=4">
 </head>
 
 <body class="app-body">
@@ -398,10 +398,33 @@
                 <button type="button" class="modal-close-btn" data-close-modal="modal-checkin" aria-label="Đóng">&times;</button>
             </div>
             <div class="modal-body">
-                <p style="margin-top:0;font-size:0.9rem;color:var(--muted);">Nhập mã check-in từ vé QR của khách (VD: <code>TR-000012-XXXX</code> hoặc số đơn <code>12</code>) để hoàn tất đơn, giải phóng bàn và cộng điểm thưởng.</p>
-                <div class="form-group">
+                <p style="margin-top:0;font-size:0.9rem;color:var(--muted);">Quét trực tiếp vé QR của khách bằng camera, chọn ảnh chụp mã QR hoặc nhập mã check-in (VD: <code>TR-000009-5A21</code> hoặc số đơn <code>9</code>).</p>
+
+                <div class="qr-scanner-actions">
+                    <button type="button" id="btn-qr-camera-start" class="btn-action btn-confirm-act">📷 Bật Camera quét QR</button>
+                    <button type="button" id="btn-qr-camera-switch" class="btn-ghost" hidden>🔄 Đổi camera</button>
+                    <button type="button" id="btn-qr-camera-stop" class="btn-ghost" hidden>⏹ Tắt camera</button>
+                    <label for="qr-file-input" id="btn-qr-upload-label" class="btn-ghost qr-upload-btn" role="button" tabindex="0">🖼 Chụp / Chọn ảnh QR</label>
+                    <input type="file" id="qr-file-input" accept="image/*" capture="environment" hidden>
+                </div>
+
+                <div id="qr-scanner-stage" class="qr-scanner-stage" hidden>
+                    <video id="qr-video" playsinline muted autoplay></video>
+                    <div class="qr-reticle" aria-hidden="true">
+                        <div class="qr-laser-line"></div>
+                    </div>
+                </div>
+
+                <div id="qr-scan-status" class="qr-scan-status info" hidden aria-live="polite"></div>
+
+                <label class="qr-auto-check">
+                    <input type="checkbox" id="qr-auto-submit" checked>
+                    <span>Tự động xác nhận check-in ngay khi quét trúng mã</span>
+                </label>
+
+                <div class="form-group" style="margin-top:12px;">
                     <label for="checkin-code-input">Mã Check-in / Mã đơn</label>
-                    <input type="text" id="checkin-code-input" placeholder="VD: TR-000012-A1B2">
+                    <input type="text" id="checkin-code-input" placeholder="VD: TR-000009-5A21">
                 </div>
             </div>
             <div class="modal-foot">
@@ -418,7 +441,8 @@
     <script src="../js/auth.js"></script>
     <script src="../js/api.js?v=2"></script>
     <script src="../js/dashboard.js?v=2"></script>
-    <script src="../js/owner-analytics.js?v=1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" crossorigin="anonymous"></script>
+    <script src="../js/owner-analytics.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 
