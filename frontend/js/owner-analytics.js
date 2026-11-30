@@ -121,6 +121,7 @@
     let _qrBusyDecoding = false;
     let _qrCanvas = null;
     let _qrCtx = null;
+    let _qrFrameIndex = 0;
 
     function extractCheckinCode(rawText) {
         const text = String(rawText || "").trim();
@@ -176,26 +177,73 @@
         }
     }
 
-    async function decodeCanvasQr(canvas, ctx, attemptBoth = false) {
-        if (typeof window.jsQR === "function") {
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const hit = window.jsQR(imgData.data, imgData.width, imgData.height, {
-                inversionAttempts: attemptBoth ? "attemptBoth" : "dontInvert",
-            });
-            if (hit && hit.data) return hit.data;
-        }
-        if ("BarcodeDetector" in window) {
-            try {
-                const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-                const codes = await detector.detect(canvas);
-                if (codes && codes.length && codes[0].rawValue) {
-                    return codes[0].rawValue;
-                }
-            } catch {
-                // fallback silently
+    async function tryBarcodeDetector(source) {
+        if (!("BarcodeDetector" in window)) return "";
+        try {
+            const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+            const codes = await detector.detect(source);
+            if (codes && codes.length && codes[0].rawValue) {
+                return codes[0].rawValue;
             }
+        } catch {
+            // ignore unsupported frame
         }
         return "";
+    }
+
+    function applyAdaptiveContrast(imgData) {
+        const data = imgData.data;
+        let sum = 0;
+        const pixels = data.length / 4;
+        for (let i = 0; i < data.length; i += 4) {
+            sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        }
+        const threshold = Math.max(70, Math.min(185, (sum / Math.max(1, pixels)) * 0.92));
+        for (let i = 0; i < data.length; i += 4) {
+            const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+            const val = lum < threshold ? 0 : 255;
+            data[i] = val;
+            data[i + 1] = val;
+            data[i + 2] = val;
+            data[i + 3] = 255;
+        }
+        return imgData;
+    }
+
+    function tryJsQrOnCanvas(canvas, ctx, enhanceContrast = false) {
+        if (typeof window.jsQR !== "function") return "";
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (enhanceContrast) {
+            applyAdaptiveContrast(imgData);
+        }
+        const hit = window.jsQR(imgData.data, imgData.width, imgData.height, {
+            inversionAttempts: "attemptBoth",
+        });
+        return hit && hit.data ? hit.data : "";
+    }
+
+    function drawCroppedToCanvas(source, srcW, srcH, cropRatio, maxSide, whitePad) {
+        const cropW = Math.round(srcW * cropRatio);
+        const cropH = Math.round(srcH * cropRatio);
+        const sx = Math.max(0, Math.floor((srcW - cropW) / 2));
+        const sy = Math.max(0, Math.floor((srcH - cropH) / 2));
+        const scale = Math.min(1, maxSide / Math.max(cropW, cropH));
+        const dw = Math.max(140, Math.round(cropW * scale));
+        const dh = Math.max(140, Math.round(cropH * scale));
+        if (!_qrCanvas) {
+            _qrCanvas = document.createElement("canvas");
+            _qrCtx = _qrCanvas.getContext("2d", { willReadFrequently: true });
+        }
+        const cw = dw + whitePad * 2;
+        const ch = dh + whitePad * 2;
+        if (_qrCanvas.width !== cw || _qrCanvas.height !== ch) {
+            _qrCanvas.width = cw;
+            _qrCanvas.height = ch;
+        }
+        _qrCtx.fillStyle = "#ffffff";
+        _qrCtx.fillRect(0, 0, cw, ch);
+        _qrCtx.drawImage(source, sx, sy, cropW, cropH, whitePad, whitePad, dw, dh);
+        return { canvas: _qrCanvas, ctx: _qrCtx };
     }
 
     function updateCameraButtons(isRunning) {
@@ -284,19 +332,25 @@
             if (video && video.readyState >= 2 && video.videoWidth > 0 && !_qrBusyDecoding) {
                 _qrBusyDecoding = true;
                 try {
-                    if (!_qrCanvas) {
-                        _qrCanvas = document.createElement("canvas");
-                        _qrCtx = _qrCanvas.getContext("2d", { willReadFrequently: true });
+                    _qrFrameIndex += 1;
+                    // Lượt 1: BarcodeDetector gốc trực tiếp trên video độ phân giải đầy đủ
+                    let raw = await tryBarcodeDetector(video);
+                    // Lượt 2: Cắt vùng khung ngắm trung tâm (72%) sắc nét cho jsQR
+                    if (!raw) {
+                        const cropRatio = _qrFrameIndex % 3 === 0 ? 1.0 : 0.72;
+                        const { canvas, ctx } = drawCroppedToCanvas(
+                            video,
+                            video.videoWidth,
+                            video.videoHeight,
+                            cropRatio,
+                            800,
+                            18
+                        );
+                        raw = tryJsQrOnCanvas(canvas, ctx, _qrFrameIndex % 2 === 0);
+                        if (!raw && _qrFrameIndex % 2 === 1) {
+                            raw = await tryBarcodeDetector(canvas);
+                        }
                     }
-                    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
-                    const w = Math.max(160, Math.round(video.videoWidth * scale));
-                    const h = Math.max(120, Math.round(video.videoHeight * scale));
-                    if (_qrCanvas.width !== w || _qrCanvas.height !== h) {
-                        _qrCanvas.width = w;
-                        _qrCanvas.height = h;
-                    }
-                    _qrCtx.drawImage(video, 0, 0, w, h);
-                    const raw = await decodeCanvasQr(_qrCanvas, _qrCtx, false);
                     if (raw) {
                         await handleDecodedPayload(raw);
                         _qrBusyDecoding = false;
@@ -308,7 +362,7 @@
                 _qrBusyDecoding = false;
             }
             scheduleCameraScanLoop();
-        }, 140);
+        }, 120);
     }
 
     async function startQrCamera(facingMode = _qrFacingMode) {
@@ -316,7 +370,7 @@
         _qrFacingMode = facingMode;
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
             setQrStatus(
-                "Trình duyệt chặn camera do trang đang mở qua HTTP LAN. Hãy bấm nút '🖼 Chụp / Chọn ảnh QR' bên cạnh để chụp trực tiếp bằng camera điện thoại, hoặc mở bằng link HTTPS.",
+                "Trình duyệt chặn camera trực tiếp khi mở qua HTTP LAN. Hãy bấm nút '🖼 Chụp / Chọn ảnh QR' bên cạnh để chụp/chọn ảnh mã QR.",
                 "error"
             );
             return;
@@ -339,7 +393,7 @@
                 await video.play().catch(() => {});
             }
             updateCameraButtons(true);
-            setQrStatus("📷 Đưa mã QR trên vé của khách vào giữa khung vuông để quét tự động.", "info");
+            setQrStatus("📷 Đưa mã QR trên vé của khách vào giữa khung vuông (cách 15–25cm) để quét tự động.", "info");
             scheduleCameraScanLoop();
         } catch (err) {
             stopQrCamera();
@@ -352,7 +406,7 @@
 
     async function decodeQrFromFile(file) {
         if (!file) return;
-        setQrStatus("⏳ Đang đọc mã QR từ ảnh...", "info");
+        setQrStatus("⏳ Đang phân tích ảnh QR đa tầng...", "info");
         const objUrl = URL.createObjectURL(file);
         try {
             const img = await new Promise((resolve, reject) => {
@@ -361,23 +415,32 @@
                 image.onerror = () => reject(new Error("Không đọc được tệp ảnh."));
                 image.src = objUrl;
             });
-            const maxDim = 1200;
-            const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-            const drawW = Math.max(120, Math.round((img.naturalWidth || 300) * scale));
-            const drawH = Math.max(120, Math.round((img.naturalHeight || 300) * scale));
-            const pad = 20;
 
-            const canvas = document.createElement("canvas");
-            canvas.width = drawW + pad * 2;
-            canvas.height = drawH + pad * 2;
-            const ctx = canvas.getContext("2d", { willReadFrequently: true });
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, pad, pad, drawW, drawH);
+            const srcW = img.naturalWidth || img.width || 300;
+            const srcH = img.naturalHeight || img.height || 300;
 
-            const raw = await decodeCanvasQr(canvas, ctx, true);
+            // Lượt 1: BarcodeDetector gốc trực tiếp trên ảnh độ phân giải gốc
+            let raw = await tryBarcodeDetector(img);
+
+            // Lượt 2..5: Đa tỷ lệ + cắt trung tâm + tăng tương phản đen-trắng
+            const passes = [
+                { crop: 1.0, maxSide: 1600, pad: 28, contrast: false },
+                { crop: 1.0, maxSide: 800, pad: 24, contrast: false },
+                { crop: 0.68, maxSide: 900, pad: 24, contrast: false },
+                { crop: 1.0, maxSide: 1000, pad: 28, contrast: true },
+                { crop: 0.68, maxSide: 900, pad: 24, contrast: true },
+            ];
+            for (const pass of passes) {
+                if (raw) break;
+                const { canvas, ctx } = drawCroppedToCanvas(img, srcW, srcH, pass.crop, pass.maxSide, pass.pad);
+                raw = tryJsQrOnCanvas(canvas, ctx, pass.contrast);
+                if (!raw && !pass.contrast) {
+                    raw = await tryBarcodeDetector(canvas);
+                }
+            }
+
             if (!raw) {
-                setQrStatus("Không tìm thấy mã QR rõ nét trong ảnh. Hãy thử chụp gần và đủ sáng hơn hoặc nhập mã bên dưới.", "error");
+                setQrStatus("Không tìm thấy mã QR rõ nét trong ảnh. Hãy thử chụp vuông góc hơn hoặc dùng nút '⬇ Tải ảnh QR' trên vé khách.", "error");
                 return;
             }
             await handleDecodedPayload(raw);

@@ -57,6 +57,45 @@
         container.innerHTML = `<svg width="156" height="156" viewBox="0 0 ${total} ${total}" role="img" aria-label="Mã QR Check-in" style="background:#fff;border-radius:10px;border:1px solid #e6d8cc;">${cells.join("")}</svg>`;
     }
 
+    function resolveCompactQrText(payloadText, codeLabel) {
+        const raw = String(payloadText || codeLabel || "TR-CHECKIN").trim();
+        const label = String(codeLabel || "").trim();
+        const combined = `${label} ${raw}`.toUpperCase();
+        const match = combined.match(/TR-\d+(?:-[A-Z0-9]+)?/);
+        if (match) return match[0];
+        if (raw.startsWith("{")) {
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && (parsed.code || parsed.checkin_code || parsed.id)) {
+                    return String(parsed.code || parsed.checkin_code || parsed.id).trim().toUpperCase();
+                }
+            } catch {
+                // ignore
+            }
+        }
+        return raw.slice(0, 48) || "TR-CHECKIN";
+    }
+
+    function exportQrPngWithQuietZone(wrap, codeFilename) {
+        const sourceCanvas = wrap.querySelector("canvas");
+        const sourceImg = wrap.querySelector("img");
+        const srcEl = sourceCanvas || sourceImg;
+        if (!srcEl) return;
+        const size = sourceCanvas ? sourceCanvas.width : (sourceImg.naturalWidth || 192);
+        const pad = 28;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = size + pad * 2;
+        outCanvas.height = size + pad * 2;
+        const ctx = outCanvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.drawImage(srcEl, pad, pad, size, size);
+        const link = document.createElement("a");
+        link.download = `${codeFilename || "TableReserve-QR"}.png`;
+        link.href = outCanvas.toDataURL("image/png");
+        link.click();
+    }
+
     function renderQrBox(container, payloadText, codeLabel) {
         if (!container) return;
         container.innerHTML = "";
@@ -64,12 +103,12 @@
         wrap.className = "tr-qr-canvas-box";
         container.appendChild(wrap);
 
-        const text = String(payloadText || codeLabel || "TR-CHECKIN");
+        const text = resolveCompactQrText(payloadText, codeLabel);
         if (typeof window.QRCode === "function") {
             const opts = {
-                width: 152,
-                height: 152,
-                colorDark: "#181210",
+                width: 192,
+                height: 192,
+                colorDark: "#000000",
                 colorLight: "#ffffff",
                 correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0,
             };
@@ -77,8 +116,7 @@
                 new window.QRCode(wrap, { ...opts, text });
             } catch {
                 wrap.innerHTML = "";
-                const fallbackMatch = text.match(/TR-\d+(?:-[A-Z0-9]+)?/i);
-                const shortText = fallbackMatch ? fallbackMatch[0] : String(codeLabel || "TR-CHECKIN").slice(0, 32);
+                const shortText = String(codeLabel || "TR-CHECKIN").slice(0, 32);
                 try {
                     new window.QRCode(wrap, { ...opts, text: shortText });
                 } catch {
@@ -95,6 +133,16 @@
             labelEl.className = "tr-qr-code-text";
             labelEl.textContent = codeLabel;
             container.appendChild(labelEl);
+        }
+
+        if (typeof window.QRCode === "function") {
+            const dlBtn = document.createElement("button");
+            dlBtn.type = "button";
+            dlBtn.className = "btn-mini-outline";
+            dlBtn.style.marginTop = "2px";
+            dlBtn.textContent = "⬇ Tải ảnh QR";
+            dlBtn.addEventListener("click", () => exportQrPngWithQuietZone(wrap, text));
+            container.appendChild(dlBtn);
         }
     }
 
