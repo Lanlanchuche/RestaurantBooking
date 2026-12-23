@@ -112,19 +112,25 @@ Khi chạy backend local thì sửa thành `API_BASE = "http://localhost:8000"` 
 
 ### 4. Cấu hình email khi deploy (Render)
 
-**Quan trọng:** Render chặn outbound tới cổng SMTP 25/465/587 với web service gói Free (từ 26/09/2025), nên **Gmail SMTP không gửi được khi deploy lên Render Free** (kể cả cổng 465). Cách hoạt động là gửi email qua HTTPS API (cổng 443).
+**Quan trọng:** Render chặn outbound tới cổng SMTP 25/465/587 với web service gói Free (từ 26/09/2025), nên **Gmail SMTP không gửi được khi deploy lên Render Free** (kể cả cổng 465). Cách hoạt động là gửi email qua HTTPS (cổng 443).
+
+Cách khuyên dùng (miễn phí, gửi thẳng từ Gmail của bạn, không cần Brevo/SendGrid, không cần App Password): **Google Apps Script Web App**.
+1. Mở https://script.google.com → dự án mới → dán mã trong `docs/gmail_apps_script.gs` (hoặc bấm "Sao chép mã Apps Script mẫu" trong dashboard chủ nhà hàng).
+2. Deploy → Ứng dụng web → Thực thi dưới dạng: **Tôi**, Quyền truy cập: **Bất kỳ ai (Anyone)**.
+3. Sao chép URL kết thúc bằng `/exec` → dán vào `GMAIL_SCRIPT_URL` (hoặc lưu trong dashboard).
 
 Đặt các biến sau trong **Render → Service → Environment** (`.env` chỉ dùng khi dev, không được deploy vì nằm trong `.gitignore`):
 
 | Cách gửi | Biến môi trường | Ghi chú |
 |---|---|---|
-| HTTPS API (khuyến nghị) | `EMAIL_PROVIDER=brevo` + `BREVO_API_KEY=...` + `EMAIL_FROM=TableReserve <email-đã-xác-thực>` | Brevo/Resend/SendGrid đều gửi qua `https://api.*` (cổng 443) |
+| Google Apps Script (khuyên dùng) | `GMAIL_SCRIPT_URL=https://script.google.com/macros/s/.../exec` (+ `GMAIL_SCRIPT_TOKEN` nếu có) | HTTPS cổng 443, miễn phí 100 email/ngày, thư nằm trong mục Đã gửi của Gmail bạn |
+| HTTPS API | `EMAIL_PROVIDER=brevo` + `BREVO_API_KEY=...` + `EMAIL_FROM=TableReserve <email-đã-xác-thực>` | Brevo/Resend/SendGrid đều gửi qua `https://api.*` (cổng 443) |
 | HTTPS API | `EMAIL_PROVIDER=resend` + `RESEND_API_KEY=...` | Sender phải là domain đã verify trong Resend |
 | HTTPS API | `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY=...` | Sender phải là domain/email đã verify |
 | SMTP (VPS, máy local) | `EMAIL_PROVIDER=smtp` + `SMTP_USER` / `SMTP_PASSWORD` | Gmail: bật 2FA và dùng App Password |
 | Dev, chưa cấu hình | `EMAIL_PROVIDER=mock` (hoặc để trống) | Email chỉ in ra log |
 
-`EMAIL_PROVIDER=auto` (mặc định) tự chọn theo thứ tự: API key HTTPS (resend → sendgrid → brevo) → SMTP → mock.
+`EMAIL_PROVIDER=auto` (mặc định) tự chọn theo thứ tự: API key HTTPS (resend → sendgrid → brevo) → Google Apps Script (`gas`) → SMTP → mock.
 
 Kiểm tra nhanh:
 - Log lúc startup in ra `Email provider: brevo (HTTPS API), gửi từ ...`.
@@ -209,7 +215,7 @@ Tài liệu Swagger đầy đủ: `http://localhost:8000/docs`.
 pytest tests/
 ```
 
-- `tests/test_email_service.py` — kiểm thử email service (mock SMTP và HTTPS API, định dạng, retry, gửi cho cả khách và nhà hàng).
+- `tests/test_email_service.py` — kiểm thử email service (mock SMTP, HTTPS API và Google Apps Script, định dạng, retry, gửi cho cả khách và nhà hàng).
 - `scripts/send_test_email.py` — script gửi email thật thủ công để kiểm tra cấu hình (truyền 2 email để kiểm tra cả luồng khách + nhà hàng).
 
 ---
@@ -218,7 +224,9 @@ pytest tests/
 
 | Biến | Ý nghĩa |
 |---|---|
-| `EMAIL_PROVIDER` | `auto` (mặc định) / `resend` / `sendgrid` / `brevo` / `smtp` / `mock` |
+| `EMAIL_PROVIDER` | `auto` (mặc định) / `gas` (`apps_script`) / `resend` / `sendgrid` / `brevo` / `smtp` / `mock` |
+| `GMAIL_SCRIPT_URL` / `GMAIL_SCRIPT_TOKEN` | URL Web App Google Apps Script (`/exec`) và mã bảo mật tùy chọn (khớp biến `T` trong script) |
+| `OWNER_NOTIFICATION_EMAIL` | Gmail nhận thông báo quản lý (dùng cho cả tài khoản mẫu `@hanoi.vn` / `@tablereserve.vn`) |
 | `EMAIL_FROM` | Địa chỉ gửi hiển thị trên email; với HTTPS API phải là sender đã xác thực |
 | `RESEND_API_KEY` / `SENDGRID_API_KEY` / `BREVO_API_KEY` | API key của nhà cung cấp HTTPS (chỉ cần điền key bạn dùng) |
 | `EMAIL_TIMEOUT` / `EMAIL_MAX_RETRIES` / `EMAIL_RETRY_DELAY` | Timeout và retry cho cả HTTPS API và SMTP (để trống thì dùng `SMTP_*`) |

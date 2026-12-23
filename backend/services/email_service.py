@@ -56,7 +56,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import parseaddr
 from html.parser import HTMLParser
-from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +66,7 @@ LOCAL_TIMEZONE = timezone(timedelta(hours=7))
 DEFAULT_SMTP_HOST = "smtp.gmail.com"
 DEFAULT_SMTP_PORT = 587
 DEFAULT_SMTP_TIMEOUT_SECONDS = 15
+DEFAULT_GAS_TIMEOUT_SECONDS = 20.0
 DEFAULT_SMTP_MAX_RETRIES = 3
 DEFAULT_SMTP_RETRY_DELAY_SECONDS = 2.0
 
@@ -155,18 +155,27 @@ def _is_synthetic_demo_email(addr: str | None) -> bool:
 
 def _fallback_real_email() -> str | None:
     """Email nhận thông báo dự phòng cho tài khoản demo hoặc nhà hàng chưa đặt Gmail thật."""
-    fallback = (
-        os.getenv("OWNER_NOTIFICATION_EMAIL")
-        or os.getenv("SMTP_USER")
-        or ""
-    ).strip()
-    return fallback if fallback and "@" in fallback else None
+    candidates = [
+        (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip(),
+        parseaddr((os.getenv("EMAIL_FROM") or "").strip())[1].strip(),
+        (os.getenv("SMTP_USER") or "").strip(),
+    ]
+    for candidate in candidates:
+        if candidate and "@" in candidate:
+            return candidate
+    return None
+
+
+def _gas_config() -> dict:
+    """Đọc cấu hình Google Apps Script Web App relay từ biến môi trường."""
+    return {
+        "url": (os.getenv("GMAIL_SCRIPT_URL") or "").strip(),
+        "token": (os.getenv("GMAIL_SCRIPT_TOKEN") or "").strip(),
+    }
 
 
 def _smtp_config() -> dict:
     """Đọc cấu hình SMTP từ biến môi trường tại thời điểm gửi."""
-    load_dotenv(override=True)
-
     host = (os.getenv("SMTP_HOST") or DEFAULT_SMTP_HOST).strip()
     raw_password = os.getenv("SMTP_PASSWORD") or ""
     if "gmail.com" in host.lower():
@@ -232,14 +241,22 @@ def _resolve_provider() -> str:
     """
     Xác định cách gửi email.
 
-    Giá trị EMAIL_PROVIDER hợp lệ: auto, smtp, resend, sendgrid, brevo, mock.
-    Chế độ auto ưu tiên HTTPS API (không bị chặn cổng khi deploy), sau đó SMTP,
-    cuối cùng là mock (chỉ ghi log).
+    Giá trị EMAIL_PROVIDER hợp lệ: auto, gas (apps_script), smtp, resend, sendgrid, brevo, mock.
+    Chế độ auto ưu tiên HTTPS API (không bị chặn cổng khi deploy), rồi Google Apps Script (gas),
+    sau đó SMTP, cuối cùng là mock (chỉ ghi log).
     """
 
     raw_value = (os.getenv("EMAIL_PROVIDER") or "auto").strip().lower()
 
-    if raw_value in HTTP_PROVIDERS:
+    if raw_value in {"gas", "apps_script"}:
+        if _gas_config()["url"]:
+            return "gas"
+
+        logger.warning(
+            "EMAIL_PROVIDER=%s nhưng thiếu GMAIL_SCRIPT_URL, chuyển sang chế độ auto.",
+            raw_value,
+        )
+    elif raw_value in HTTP_PROVIDERS:
         if _api_key_for(raw_value):
             return raw_value
 
@@ -271,6 +288,9 @@ def _resolve_provider() -> str:
         if _api_key_for(provider):
             return provider
 
+    if _gas_config()["url"]:
+        return "gas"
+
     smtp = _smtp_config()
 
     if smtp["user"] and smtp["password"]:
@@ -280,18 +300,25 @@ def _resolve_provider() -> str:
 
 
 def _email_config() -> dict:
-    """Cấu hình gửi email dùng chung cho SMTP và HTTPS API."""
+    """Cấu hình gửi email dùng chung cho GAS, SMTP và HTTPS API."""
 
     smtp = _smtp_config()
+    gas = _gas_config()
     provider = _resolve_provider()
+    default_timeout = (
+        max(DEFAULT_GAS_TIMEOUT_SECONDS, smtp["timeout"])
+        if provider == "gas"
+        else smtp["timeout"]
+    )
 
     return {
         "provider": provider,
         "api_key": _api_key_for(provider) if provider in HTTP_PROVIDERS else "",
+        "gas": gas,
         "from": _from_address(),
         "timeout": _env_number(
             "EMAIL_TIMEOUT",
-            smtp["timeout"],
+            default_timeout,
             float,
             1.0,
         ),
@@ -407,6 +434,85 @@ def _send_via_http(
     _post_json(url, headers, payload, config["timeout"])
 
 
+def _send_via_gas(
+    config: dict,
+    to_email: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+) -> None:
+    """Gửi email qua Google Apps Script Web App relay (HTTPS, tự xử lý redirect 302)."""
+
+    gas = config.get("gas") or {}
+    script_url = (gas.get("url") or "").strip()
+    token = (gas.get("token") or "").strip()
+
+    if not script_url:
+        raise EmailConfigError("Thiếu GMAIL_SCRIPT_URL cho Google Apps Script.")
+
+    lower_url = script_url.lower()
+    is_local_test = lower_url.startswith(("http://127.0.0.1", "http://localhost"))
+    if not lower_url.startswith("https://") and not is_local_test:
+        raise EmailConfigError(
+            "GMAIL_SCRIPT_URL phải là URL HTTPS của Google Apps Script Web App (https://script.google.com/macros/s/.../exec)."
+        )
+
+    from_name, _ = parseaddr(config.get("from") or "")
+    payload = {
+        "token": token,
+        "to": to_email,
+        "subject": subject,
+        "html": html_content,
+        "text": text_content or "",
+        "fromName": from_name or DEFAULT_FROM_NAME,
+    }
+
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        script_url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=config["timeout"]) as response:
+            resp_body = response.read().decode("utf-8", "replace")
+            final_url = (response.geturl() or "").lower()
+            status_code = response.status
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", "replace")
+        raise EmailDeliveryError(exc.code, error_body) from exc
+
+    stripped = resp_body.lstrip().lower()
+    if (
+        "accounts.google.com" in final_url
+        or stripped.startswith("<!doctype html")
+        or stripped.startswith("<html")
+    ):
+        raise EmailConfigError(
+            "Link Google Apps Script trả về trang đăng nhập/HTML. Khi Deploy Web App trên "
+            "script.google.com, hãy chọn 'Quyền truy cập: Bất kỳ ai (Anyone)' rồi cập nhật lại URL /exec."
+        )
+
+    if not 200 <= status_code < 300:
+        raise EmailDeliveryError(status_code, resp_body)
+
+    try:
+        resp_json = json.loads(resp_body)
+    except json.JSONDecodeError as exc:
+        raise EmailConfigError(
+            f"Phản hồi từ Google Apps Script không phải JSON hợp lệ: {resp_body[:200]}"
+        ) from exc
+
+    if not isinstance(resp_json, dict) or resp_json.get("ok") is not True:
+        err_msg = resp_json.get("error") if isinstance(resp_json, dict) else resp_body[:200]
+        raise EmailConfigError(f"Google Apps Script báo lỗi: {err_msg}")
+
+
 def log_email_status() -> None:
     """Ghi log cách gửi email đang dùng để dễ chẩn đoán khi deploy."""
 
@@ -416,10 +522,14 @@ def log_email_status() -> None:
 
     if provider == "mock":
         logger.warning(
-            "Chưa cấu hình email: cần đặt %s hoặc SMTP_USER/SMTP_PASSWORD. "
-            "Email sẽ chỉ được in ra log (mock mode).",
+            "Chưa cấu hình email: cần đặt GMAIL_SCRIPT_URL (Google Apps Script), %s, "
+            "hoặc SMTP_USER/SMTP_PASSWORD. Email sẽ chỉ được in ra log (mock mode).",
             "/".join(API_KEY_ENV.values()),
         )
+        return
+
+    if provider == "gas":
+        logger.info("Email provider: gas (Google Apps Script HTTPS Relay).")
         return
 
     if provider == "smtp":
@@ -432,9 +542,8 @@ def log_email_status() -> None:
         if running_on_render:
             logger.warning(
                 "Render chặn outbound tới cổng 25/465/587 trên gói Free, nên "
-                "SMTP (cả 465 và 587) có thể timeout. Hãy đặt "
-                "EMAIL_PROVIDER=brevo|sendgrid|resend kèm API key, hoặc nâng "
-                "lên gói trả phí."
+                "SMTP (cả 465 và 587) có thể timeout. Hãy đặt GMAIL_SCRIPT_URL "
+                "(Google Apps Script) hoặc EMAIL_PROVIDER=brevo|sendgrid|resend kèm API key."
             )
         return
 
@@ -721,12 +830,15 @@ class EmailService:
             return None
 
     def get_email_status(self) -> dict:
-        """Trả về trạng thái cấu hình email hiện tại (không lộ mật khẩu)."""
+        """Trả về trạng thái cấu hình email hiện tại (không lộ mật khẩu/token)."""
         config = _email_config()
         smtp = config["smtp"]
+        gas = config["gas"]
         return {
             "provider": config["provider"],
             "configured": config["provider"] != "mock",
+            "gmail_script_url": gas["url"],
+            "has_script_token": bool(gas["token"]),
             "smtp_host": smtp["host"],
             "smtp_port": smtp["port"],
             "smtp_user": smtp["user"],
@@ -743,16 +855,21 @@ class EmailService:
             raise ValueError("Vui lòng nhập địa chỉ Gmail nhận thử nghiệm hợp lệ.")
         if config["provider"] == "mock":
             raise ValueError(
-                "Chưa cấu hình SMTP_USER và SMTP_PASSWORD (mật khẩu ứng dụng Gmail 16 ký tự). "
+                "Chưa cấu hình GMAIL_SCRIPT_URL (Google Apps Script) hoặc SMTP_USER/SMTP_PASSWORD. "
                 "Hiện hệ thống đang chạy chế độ mock nên chưa thể gửi Gmail thật."
             )
 
+        sender_label = (
+            "Google Apps Script (Gmail cá nhân)"
+            if config["provider"] == "gas"
+            else (config["from"] or config["smtp"]["user"])
+        )
         subject = "Kiểm tra thông báo Gmail — TableReserve"
         html_body = self._base_html(
             "Kết nối Gmail thành công",
             "<p>Đây là email kiểm tra từ hệ thống <strong>TableReserve</strong>.</p>"
             + self._row("Nhà cung cấp", config["provider"].upper())
-            + self._row("Địa chỉ gửi", config["from"] or config["smtp"]["user"])
+            + self._row("Địa chỉ gửi", sender_label)
             + self._row("Địa chỉ nhận", target)
             + self._row("Thời gian", self._format_datetime(datetime.now(timezone.utc)))
             + "<p style='margin-top:14px;'>Từ bây giờ, các thông báo đặt bàn mới, xác nhận, từ chối và hủy đơn "
@@ -844,6 +961,16 @@ class EmailService:
         """Gửi một lần theo provider đã chọn."""
 
         provider = config["provider"]
+
+        if provider == "gas":
+            _send_via_gas(
+                config,
+                to_email,
+                subject,
+                html_content,
+                text_content,
+            )
+            return
 
         if provider == "smtp":
             self._deliver_smtp(

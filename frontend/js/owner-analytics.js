@@ -653,7 +653,35 @@
             }
         }
 
-        // Cấu hình Gmail thông báo
+        // Cấu hình Gmail thông báo (Google Apps Script / SMTP)
+        const GAS_TEMPLATE_CODE = `function doPost(e){var d=JSON.parse(e.postData.contents);var T='';if(T&&d.token!==T)return out({ok:false,error:'bad token'});try{MailApp.sendEmail({to:d.to,subject:d.subject,htmlBody:d.html,body:d.text||'',name:d.fromName||'TableReserve'});return out({ok:true});}catch(err){return out({ok:false,error:String(err)});}}
+function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}`;
+
+        const copyTextSafe = async (text) => {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return;
+            }
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+        };
+
+        document.getElementById("btn-copy-gas-code")?.addEventListener("click", async () => {
+            try {
+                await copyTextSafe(GAS_TEMPLATE_CODE);
+                showToast("Đã sao chép mã Apps Script mẫu. Dán vào script.google.com rồi triển khai Ứng dụng web.", "success");
+            } catch (err) {
+                showToast("Không sao chép tự động được, vui lòng sao chép thủ công.", "danger");
+            }
+        });
+
         const emailModal = document.getElementById("modal-email-config");
         const emailStatus = document.getElementById("email-config-status");
         const setEmailStatus = (msg, kind = "info") => {
@@ -661,27 +689,35 @@
             emailStatus.className = `qr-scan-status ${kind}`;
             emailStatus.textContent = msg;
         };
+        const describeEmailProvider = (cfg) => {
+            if (!cfg.configured) {
+                return "Chưa cấu hình Google Apps Script (GMAIL_SCRIPT_URL) hoặc SMTP (đang chạy chế độ mock).";
+            }
+            if (cfg.provider === "gas") {
+                return "Đang hoạt động: Google Apps Script (HTTPS cổng 443 — chạy được trên cả Render Free & Local).";
+            }
+            return `Đang hoạt động: ${cfg.provider.toUpperCase()} (${cfg.from_address || cfg.smtp_user || ""}).`;
+        };
         const loadEmailConfig = async () => {
             setEmailStatus("Đang kiểm tra trạng thái Gmail...", "info");
             try {
                 const cfg = await api.get("/restaurant/me/email-config");
+                const gasUrlEl = document.getElementById("cfg-gas-url");
+                const gasTokenEl = document.getElementById("cfg-gas-token");
                 const userEl = document.getElementById("cfg-smtp-user");
                 const ownerEl = document.getElementById("cfg-owner-email");
                 const testEl = document.getElementById("cfg-test-email");
+                if (gasUrlEl) gasUrlEl.value = cfg.gmail_script_url || "";
+                if (gasTokenEl) {
+                    gasTokenEl.value = "";
+                    gasTokenEl.placeholder = cfg.has_script_token
+                        ? "Đã lưu mã bảo mật — để trống để giữ nguyên"
+                        : "Để trống nếu không đặt biến T trong script";
+                }
                 if (userEl) userEl.value = cfg.smtp_user || "";
                 if (ownerEl) ownerEl.value = cfg.owner_notification_email || cfg.restaurant_contact_email || "";
                 if (testEl && !testEl.value) testEl.value = cfg.owner_notification_email || cfg.smtp_user || "";
-                if (cfg.configured) {
-                    setEmailStatus(
-                        `Đang hoạt động: ${cfg.provider.toUpperCase()} (${cfg.from_address || cfg.smtp_user}).`,
-                        "success"
-                    );
-                } else {
-                    setEmailStatus(
-                        "Chưa cấu hình SMTP_USER / Mật khẩu ứng dụng Gmail (đang chạy chế độ mock).",
-                        "error"
-                    );
-                }
+                setEmailStatus(describeEmailProvider(cfg), cfg.configured ? "success" : "error");
             } catch (err) {
                 setEmailStatus(err.message || "Không tải được cấu hình email.", "error");
             }
@@ -691,19 +727,30 @@
             void loadEmailConfig();
         });
         document.getElementById("btn-save-email-config")?.addEventListener("click", async () => {
+            const gasUrl = document.getElementById("cfg-gas-url")?.value.trim() || "";
+            const gasToken = document.getElementById("cfg-gas-token")?.value.trim() || "";
             const payload = {
+                gmail_script_url: gasUrl,
                 smtp_user: document.getElementById("cfg-smtp-user")?.value.trim() || "",
                 smtp_password: document.getElementById("cfg-smtp-password")?.value || "",
                 owner_notification_email: document.getElementById("cfg-owner-email")?.value.trim() || "",
             };
+            if (gasToken) payload.gmail_script_token = gasToken;
             try {
                 const res = await api.post("/restaurant/me/email-config", payload);
                 const pwEl = document.getElementById("cfg-smtp-password");
+                const tokenEl = document.getElementById("cfg-gas-token");
                 if (pwEl) pwEl.value = "";
+                if (tokenEl) {
+                    tokenEl.value = "";
+                    if (res.has_script_token) {
+                        tokenEl.placeholder = "Đã lưu mã bảo mật — để trống để giữ nguyên";
+                    }
+                }
                 setEmailStatus(
                     res.configured
-                        ? `Đã lưu & sẵn sàng gửi qua ${res.provider.toUpperCase()} (${res.smtp_user}).`
-                        : "Đã lưu, nhưng hãy nhập đầy đủ Gmail và Mật khẩu ứng dụng 16 ký tự để kích hoạt.",
+                        ? describeEmailProvider(res)
+                        : "Đã lưu, nhưng hãy dán URL Web App Google Apps Script (/exec) hoặc cấu hình SMTP để kích hoạt.",
                     res.configured ? "success" : "info"
                 );
                 showToast(res.detail || "Đã lưu cấu hình Gmail.", "success");

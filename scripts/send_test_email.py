@@ -1,6 +1,6 @@
 """Gửi email thử nghiệm bằng cấu hình email trong .env.
 
-Hỗ trợ cả SMTP và HTTPS API (Resend / SendGrid / Brevo) tùy theo EMAIL_PROVIDER.
+Hỗ trợ Google Apps Script (Gmail cá nhân), SMTP và HTTPS API (Resend / SendGrid / Brevo) tùy theo EMAIL_PROVIDER.
 
 Cách dùng (chạy từ thư mục gốc dự án):
     python scripts/send_test_email.py nguoinhan@example.com
@@ -54,7 +54,8 @@ async def main() -> None:
     if provider == "mock":
         print(
             "Chưa cấu hình email trong .env.\n"
-            "Điền một trong hai cách sau rồi chạy lại script này:\n"
+            "Điền một trong các cách sau rồi chạy lại script này:\n"
+            "  - Google Apps Script: GMAIL_SCRIPT_URL=https://script.google.com/macros/s/.../exec\n"
             "  - HTTPS API: EMAIL_PROVIDER=brevo|sendgrid|resend + API key + EMAIL_FROM\n"
             "  - SMTP: SMTP_USER/SMTP_PASSWORD (App Password của Gmail)\n"
             "Hiện tại hệ thống chạy chế độ mock (chỉ in email ra log)."
@@ -63,6 +64,8 @@ async def main() -> None:
 
     if provider == "smtp":
         target = f"{config['smtp']['host']}:{config['smtp']['port']}"
+    elif provider == "gas":
+        target = config["gas"]["url"]
     else:
         target = config["from"] or "(chưa đặt EMAIL_FROM)"
 

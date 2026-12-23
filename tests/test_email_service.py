@@ -284,6 +284,8 @@ def clear_email_env(monkeypatch):
         "RESEND_API_KEY",
         "SENDGRID_API_KEY",
         "BREVO_API_KEY",
+        "GMAIL_SCRIPT_URL",
+        "GMAIL_SCRIPT_TOKEN",
         "SMTP_USER",
         "SMTP_PASSWORD",
     ):
@@ -479,6 +481,62 @@ def test_log_email_status_warns_on_render_smtp(monkeypatch, caplog):
         email_module.log_email_status()
 
     assert "Render chặn outbound" in caplog.text
+
+
+def test_resolve_provider_auto_supports_gas(monkeypatch):
+    clear_email_env(monkeypatch)
+    monkeypatch.setenv("GMAIL_SCRIPT_URL", "https://script.google.com/macros/s/abc/exec")
+    monkeypatch.setenv("SMTP_USER", "user@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "secret")
+
+    assert email_module._resolve_provider() == "gas"
+
+
+def test_send_via_gas_posts_payload_to_web_app(monkeypatch):
+    clear_email_env(monkeypatch)
+    monkeypatch.setenv("EMAIL_PROVIDER", "gas")
+    monkeypatch.setenv("GMAIL_SCRIPT_TOKEN", "secret-token")
+    monkeypatch.setenv("EMAIL_MAX_RETRIES", "1")
+
+    received = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", 0))
+            received["body"] = json.loads(self.rfile.read(length))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}')
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        port = server.server_address[1]
+        monkeypatch.setenv("GMAIL_SCRIPT_URL", f"http://127.0.0.1:{port}/exec")
+
+        email_module.email_service._send_sync(
+            "customer@example.com",
+            "Tiêu đề",
+            "<p>Xin chào</p>",
+            "Xin chào",
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+    assert received["body"]["token"] == "secret-token"
+    assert received["body"]["to"] == "customer@example.com"
+    assert received["body"]["subject"] == "Tiêu đề"
+    assert received["body"]["html"] == "<p>Xin chào</p>"
+    assert received["body"]["text"] == "Xin chào"
+    assert received["body"]["fromName"] == "TableReserve"
 
 
 # ----------------------------------------------------------------------

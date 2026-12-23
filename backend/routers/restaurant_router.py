@@ -459,6 +459,8 @@ async def reject_res(
 
 
 class EmailConfigUpdate(BaseModel):
+    gmail_script_url: Optional[str] = None
+    gmail_script_token: Optional[str] = None
     smtp_user: Optional[str] = None
     smtp_password: Optional[str] = None
     owner_notification_email: Optional[str] = None
@@ -527,12 +529,27 @@ async def save_owner_email_config(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_restaurant_owner),
 ):
-    """Lưu cấu hình Gmail SMTP vào .env (bảo toàn DATABASE_URL) và cập nhật email liên hệ nhà hàng."""
+    """Lưu cấu hình Gmail (Apps Script / SMTP) vào .env (bảo toàn DATABASE_URL) và cập nhật email liên hệ nhà hàng."""
     updates: Dict[str, str] = {
         "EMAIL_PROVIDER": "auto",
         "SMTP_HOST": (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip(),
         "SMTP_PORT": (os.getenv("SMTP_PORT") or "587").strip(),
     }
+
+    if payload.gmail_script_url is not None:
+        script_url = payload.gmail_script_url.strip()
+        if script_url and not script_url.lower().startswith("https://"):
+            raise HTTPException(
+                status_code=400,
+                detail="URL Google Apps Script phải bắt đầu bằng https://script.google.com/macros/s/...",
+            )
+        updates["GMAIL_SCRIPT_URL"] = script_url
+        os.environ["GMAIL_SCRIPT_URL"] = script_url
+
+    if payload.gmail_script_token is not None and payload.gmail_script_token.strip():
+        script_token = payload.gmail_script_token.strip()
+        updates["GMAIL_SCRIPT_TOKEN"] = script_token
+        os.environ["GMAIL_SCRIPT_TOKEN"] = script_token
 
     if payload.smtp_user is not None:
         smtp_user = payload.smtp_user.strip()
