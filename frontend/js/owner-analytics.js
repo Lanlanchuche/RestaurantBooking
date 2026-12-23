@@ -690,30 +690,38 @@ function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMim
             emailStatus.textContent = msg;
         };
         const describeEmailProvider = (cfg) => {
+            const storageTag = cfg.storage === "neon_db" ? " · Lưu bền vững trên Neon DB" : "";
             if (!cfg.configured) {
-                return "Chưa cấu hình Google Apps Script (GMAIL_SCRIPT_URL) hoặc SMTP (đang chạy chế độ mock).";
+                return `Chưa cấu hình Google Apps Script (GMAIL_SCRIPT_URL) hoặc SMTP (đang chạy chế độ mock)${storageTag}.`;
             }
             if (cfg.provider === "gas") {
-                return "Đang hoạt động: Google Apps Script (HTTPS cổng 443 — chạy được trên cả Render Free & Local).";
+                return `Đang hoạt động: Google Apps Script (HTTPS cổng 443)${storageTag}.`;
             }
-            return `Đang hoạt động: ${cfg.provider.toUpperCase()} (${cfg.from_address || cfg.smtp_user || ""}).`;
+            return `Đang hoạt động: ${cfg.provider.toUpperCase()} (${cfg.from_address || cfg.smtp_user || ""})${storageTag}.`;
+        };
+        const syncTokenControls = (hasToken) => {
+            const gasTokenEl = document.getElementById("cfg-gas-token");
+            const clearWrap = document.getElementById("cfg-clear-gas-token-wrap");
+            const clearChk = document.getElementById("cfg-clear-gas-token");
+            if (gasTokenEl) {
+                gasTokenEl.value = "";
+                gasTokenEl.placeholder = hasToken
+                    ? "Đã lưu mã bảo mật — để trống để giữ nguyên"
+                    : "Để trống nếu không đặt biến T trong script";
+            }
+            if (clearWrap) clearWrap.hidden = !hasToken;
+            if (clearChk) clearChk.checked = false;
         };
         const loadEmailConfig = async () => {
             setEmailStatus("Đang kiểm tra trạng thái Gmail...", "info");
             try {
                 const cfg = await api.get("/restaurant/me/email-config");
                 const gasUrlEl = document.getElementById("cfg-gas-url");
-                const gasTokenEl = document.getElementById("cfg-gas-token");
                 const userEl = document.getElementById("cfg-smtp-user");
                 const ownerEl = document.getElementById("cfg-owner-email");
                 const testEl = document.getElementById("cfg-test-email");
                 if (gasUrlEl) gasUrlEl.value = cfg.gmail_script_url || "";
-                if (gasTokenEl) {
-                    gasTokenEl.value = "";
-                    gasTokenEl.placeholder = cfg.has_script_token
-                        ? "Đã lưu mã bảo mật — để trống để giữ nguyên"
-                        : "Để trống nếu không đặt biến T trong script";
-                }
+                syncTokenControls(Boolean(cfg.has_script_token));
                 if (userEl) userEl.value = cfg.smtp_user || "";
                 if (ownerEl) ownerEl.value = cfg.owner_notification_email || cfg.restaurant_contact_email || "";
                 if (testEl && !testEl.value) testEl.value = cfg.owner_notification_email || cfg.smtp_user || "";
@@ -729,24 +737,20 @@ function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMim
         document.getElementById("btn-save-email-config")?.addEventListener("click", async () => {
             const gasUrl = document.getElementById("cfg-gas-url")?.value.trim() || "";
             const gasToken = document.getElementById("cfg-gas-token")?.value.trim() || "";
+            const clearToken = Boolean(document.getElementById("cfg-clear-gas-token")?.checked);
             const payload = {
                 gmail_script_url: gasUrl,
+                clear_script_token: clearToken,
                 smtp_user: document.getElementById("cfg-smtp-user")?.value.trim() || "",
                 smtp_password: document.getElementById("cfg-smtp-password")?.value || "",
                 owner_notification_email: document.getElementById("cfg-owner-email")?.value.trim() || "",
             };
-            if (gasToken) payload.gmail_script_token = gasToken;
+            if (!clearToken && gasToken) payload.gmail_script_token = gasToken;
             try {
                 const res = await api.post("/restaurant/me/email-config", payload);
                 const pwEl = document.getElementById("cfg-smtp-password");
-                const tokenEl = document.getElementById("cfg-gas-token");
                 if (pwEl) pwEl.value = "";
-                if (tokenEl) {
-                    tokenEl.value = "";
-                    if (res.has_script_token) {
-                        tokenEl.placeholder = "Đã lưu mã bảo mật — để trống để giữ nguyên";
-                    }
-                }
+                syncTokenControls(Boolean(res.has_script_token));
                 setEmailStatus(
                     res.configured
                         ? describeEmailProvider(res)

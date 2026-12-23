@@ -49,6 +49,7 @@ import re
 import smtplib
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -59,21 +60,122 @@ from html.parser import HTMLParser
 
 logger = logging.getLogger(__name__)
 
-# Mặc định cho bản chạy trên Render (Render tự đặt sẵn biến RENDER=true).
-# Nếu Render chưa khai báo GMAIL_SCRIPT_URL / OWNER_NOTIFICATION_EMAIL trong
-# Environment thì dùng các giá trị dưới đây để email vẫn gửi được qua Google
-# Apps Script. Trên máy local, các biến này lấy từ file .env như bình thường.
-_DEFAULT_RENDER_GAS_URL = (
-    "https://script.google.com/macros/s/"
-    "AKfycbzyjo0DIzz_srYWckVWbKRdt3Zu7I0G2EdUvPAAqcnIYvFopEJld335Kp3RdipBGsqO/exec"
+# Khóa cấu hình email được lưu bền vững trong bảng system_settings trên database.
+EMAIL_SETTING_KEYS = (
+    "EMAIL_PROVIDER",
+    "GMAIL_SCRIPT_URL",
+    "GMAIL_SCRIPT_TOKEN",
+    "OWNER_NOTIFICATION_EMAIL",
+    "EMAIL_FROM",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
 )
-_DEFAULT_RENDER_OWNER_EMAIL = "cd5110106@gmail.com"
+_BOOTSTRAP_SETTING_KEYS = (
+    "GMAIL_SCRIPT_URL",
+    "GMAIL_SCRIPT_TOKEN",
+    "OWNER_NOTIFICATION_EMAIL",
+    "EMAIL_FROM",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+)
+_DB_EMAIL_SETTINGS: dict[str, str] = {}
 
-if (os.getenv("RENDER") or "").strip():
-    if not (os.getenv("GMAIL_SCRIPT_URL") or "").strip():
-        os.environ["GMAIL_SCRIPT_URL"] = _DEFAULT_RENDER_GAS_URL
-    if not (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip():
-        os.environ["OWNER_NOTIFICATION_EMAIL"] = _DEFAULT_RENDER_OWNER_EMAIL
+_SEATING_AREA_LABELS = {
+    "indoor": "Trong nhà",
+    "window": "Cạnh cửa sổ / ban công",
+    "vip": "Phòng VIP riêng",
+    "outdoor": "Ngoài trời",
+}
+
+
+def _seating_area_label(area: str | None) -> str:
+    raw = (area or "").strip()
+    if not raw:
+        return ""
+    return _SEATING_AREA_LABELS.get(raw.lower(), raw)
+
+
+def _cfg_get(name: str, default: str = "") -> str:
+    """Ưu tiên cấu hình từ bảng system_settings (Neon DB), sau đó tới biến môi trường."""
+    if name in _DB_EMAIL_SETTINGS:
+        val = (_DB_EMAIL_SETTINGS.get(name) or "").strip()
+        return val if val else default
+    return (os.getenv(name) or default).strip()
+
+
+def load_email_settings_from_db(session_factory) -> dict[str, str]:
+    """
+    Nạp cấu hình email từ bảng system_settings vào cache RAM khi khởi động.
+
+    Nếu một khóa bootstrap chưa có trong database nhưng đang có ở biến môi trường
+    (.env local hoặc Render Environment), tự động chép sang database một lần để
+    các instance sau (kể cả Render spin-down) vẫn đọc được cấu hình thống nhất.
+    """
+    from backend.models import SystemSetting
+
+    db = session_factory()
+    try:
+        rows = (
+            db.query(SystemSetting)
+            .filter(SystemSetting.key.in_(EMAIL_SETTING_KEYS))
+            .all()
+        )
+        _DB_EMAIL_SETTINGS.clear()
+        existing_keys: set[str] = set()
+        for row in rows:
+            existing_keys.add(row.key)
+            _DB_EMAIL_SETTINGS[row.key] = (row.value or "").strip()
+
+        bootstrapped = False
+        for key in _BOOTSTRAP_SETTING_KEYS:
+            if key in existing_keys:
+                continue
+            env_val = (os.getenv(key) or "").strip()
+            if env_val:
+                db.add(SystemSetting(key=key, value=env_val))
+                _DB_EMAIL_SETTINGS[key] = env_val
+                bootstrapped = True
+
+        if bootstrapped:
+            db.commit()
+            logger.info("Đã đồng bộ cấu hình email từ biến môi trường sang database (system_settings).")
+        elif rows:
+            logger.info("Đã nạp %d cấu hình email từ database (system_settings).", len(rows))
+        return dict(_DB_EMAIL_SETTINGS)
+    except Exception:
+        db.rollback()
+        logger.exception("Không nạp được cấu hình email từ bảng system_settings.")
+        return dict(_DB_EMAIL_SETTINGS)
+    finally:
+        db.close()
+
+
+def save_email_settings_to_db(db, updates: dict[str, str]) -> dict[str, str]:
+    """Lưu bền vững các khóa cấu hình email vào bảng system_settings và cập nhật cache RAM."""
+    from backend.models import SystemSetting
+
+    allowed = {k: ("" if v is None else str(v).strip()) for k, v in updates.items() if k in EMAIL_SETTING_KEYS}
+    if not allowed:
+        return dict(_DB_EMAIL_SETTINGS)
+
+    existing_rows = {
+        row.key: row
+        for row in db.query(SystemSetting).filter(SystemSetting.key.in_(allowed.keys())).all()
+    }
+    for key, val in allowed.items():
+        row = existing_rows.get(key)
+        if row is not None:
+            row.value = val
+        else:
+            db.add(SystemSetting(key=key, value=val))
+    db.commit()
+
+    for key, val in allowed.items():
+        _DB_EMAIL_SETTINGS[key] = val
+        os.environ[key] = val
+    return dict(_DB_EMAIL_SETTINGS)
 
 # Việt Nam không có giờ mùa hè, dùng UTC+7 cố định để tránh phụ thuộc tzdata
 # trên Windows (thư viện zoneinfo cần gói tzdata nếu hệ điều hành không có).
@@ -121,14 +223,14 @@ class EmailConfigError(Exception):
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
-    """Đọc biến môi trường dạng boolean."""
+    """Đọc biến cấu hình dạng boolean."""
 
-    raw_value = os.getenv(name)
+    raw_value = _cfg_get(name)
 
-    if raw_value is None:
+    if not raw_value:
         return default
 
-    return raw_value.strip().lower() in {"1", "true", "yes", "on"}
+    return raw_value.lower() in {"1", "true", "yes", "on"}
 
 
 def _env_number(
@@ -137,11 +239,11 @@ def _env_number(
     cast,
     minimum,
 ):
-    """Đọc biến môi trường dạng số, có kiểm tra hợp lệ và giá trị tối thiểu."""
+    """Đọc biến cấu hình dạng số, có kiểm tra hợp lệ và giá trị tối thiểu."""
 
-    raw_value = os.getenv(name)
+    raw_value = _cfg_get(name)
 
-    if raw_value is None or not raw_value.strip():
+    if not raw_value:
         return default
 
     try:
@@ -172,9 +274,9 @@ def _is_synthetic_demo_email(addr: str | None) -> bool:
 def _fallback_real_email() -> str | None:
     """Email nhận thông báo dự phòng cho tài khoản demo hoặc nhà hàng chưa đặt Gmail thật."""
     candidates = [
-        (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip(),
-        parseaddr((os.getenv("EMAIL_FROM") or "").strip())[1].strip(),
-        (os.getenv("SMTP_USER") or "").strip(),
+        _cfg_get("OWNER_NOTIFICATION_EMAIL"),
+        parseaddr(_cfg_get("EMAIL_FROM"))[1].strip(),
+        _cfg_get("SMTP_USER"),
     ]
     for candidate in candidates:
         if candidate and "@" in candidate:
@@ -183,17 +285,17 @@ def _fallback_real_email() -> str | None:
 
 
 def _gas_config() -> dict:
-    """Đọc cấu hình Google Apps Script Web App relay từ biến môi trường."""
+    """Đọc cấu hình Google Apps Script Web App relay từ Neon DB / biến môi trường."""
     return {
-        "url": (os.getenv("GMAIL_SCRIPT_URL") or "").strip(),
-        "token": (os.getenv("GMAIL_SCRIPT_TOKEN") or "").strip(),
+        "url": _cfg_get("GMAIL_SCRIPT_URL"),
+        "token": _cfg_get("GMAIL_SCRIPT_TOKEN"),
     }
 
 
 def _smtp_config() -> dict:
-    """Đọc cấu hình SMTP từ biến môi trường tại thời điểm gửi."""
-    host = (os.getenv("SMTP_HOST") or DEFAULT_SMTP_HOST).strip()
-    raw_password = os.getenv("SMTP_PASSWORD") or ""
+    """Đọc cấu hình SMTP từ Neon DB / biến môi trường tại thời điểm gửi."""
+    host = _cfg_get("SMTP_HOST", DEFAULT_SMTP_HOST)
+    raw_password = _cfg_get("SMTP_PASSWORD")
     if "gmail.com" in host.lower():
         password = "".join(raw_password.split())
     else:
@@ -207,7 +309,7 @@ def _smtp_config() -> dict:
             int,
             1,
         ),
-        "user": (os.getenv("SMTP_USER") or "").strip(),
+        "user": _cfg_get("SMTP_USER"),
         "password": password,
         "use_ssl": _env_bool("SMTP_USE_SSL"),
         "timeout": _env_number(
@@ -234,12 +336,12 @@ def _smtp_config() -> dict:
 def _from_address() -> str:
     """Địa chỉ gửi hiển thị trên email, ưu tiên EMAIL_FROM rồi tới SMTP_USER."""
 
-    explicit = (os.getenv("EMAIL_FROM") or "").strip()
+    explicit = _cfg_get("EMAIL_FROM")
 
     if explicit:
         return explicit
 
-    smtp_user = (os.getenv("SMTP_USER") or "").strip()
+    smtp_user = _cfg_get("SMTP_USER")
 
     if smtp_user:
         return f"{DEFAULT_FROM_NAME} <{smtp_user}>"
@@ -250,7 +352,7 @@ def _from_address() -> str:
 def _api_key_for(provider: str) -> str:
     """Đọc API key tương ứng với nhà cung cấp HTTPS."""
 
-    return (os.getenv(API_KEY_ENV.get(provider, "")) or "").strip()
+    return _cfg_get(API_KEY_ENV.get(provider, ""))
 
 
 def _resolve_provider() -> str:
@@ -262,7 +364,7 @@ def _resolve_provider() -> str:
     sau đó SMTP, cuối cùng là mock (chỉ ghi log).
     """
 
-    raw_value = (os.getenv("EMAIL_PROVIDER") or "auto").strip().lower()
+    raw_value = _cfg_get("EMAIL_PROVIDER", "auto").lower()
 
     if raw_value in {"gas", "apps_script"}:
         if _gas_config()["url"]:
@@ -673,19 +775,20 @@ class EmailService:
     @staticmethod
     def _format_datetime(value: datetime | None) -> str:
         """
-        Format thời gian từ UTC (naive) sang giờ Việt Nam (UTC+7).
+        Format thời gian đặt bàn theo giờ Việt Nam (UTC+7).
 
-        Database lưu datetime naive theo UTC, nên cần gắn timezone UTC
-        trước khi đổi sang giờ địa phương.
+        reservation_service lưu reservation_time dạng naive theo giờ Việt Nam (UTC+7),
+        nên nếu value là naive thì giữ nguyên giờ địa phương (không cộng thêm +7h).
+        Nếu value có tzinfo (VD: datetime.now(timezone.utc)), chuyển sang UTC+7.
         """
 
         if value is None:
             return "—"
 
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
+        if value.tzinfo is not None:
+            value = value.astimezone(LOCAL_TIMEZONE)
 
-        return value.astimezone(LOCAL_TIMEZONE).strftime("%d/%m/%Y %H:%M")
+        return value.strftime("%d/%m/%Y %H:%M")
 
     def _base_html(self, title: str, body: str) -> str:
         """
@@ -803,6 +906,53 @@ class EmailService:
 
         return self._row("Số bàn", "Nhà hàng sẽ sắp xếp khi xác nhận")
 
+    def _extra_booking_rows(self, reservation) -> str:
+        """Bổ sung khu vực ngồi, mã ưu đãi và mã Check-in QR nếu đơn có thông tin."""
+        rows = ""
+        seating_label = _seating_area_label(getattr(reservation, "seating_area", None))
+        if seating_label:
+            rows += self._row("Khu vực ngồi", seating_label)
+
+        voucher_code = (getattr(reservation, "voucher_code", None) or "").strip()
+        if voucher_code:
+            discount = int(getattr(reservation, "discount_amount", 0) or 0)
+            if discount > 0:
+                rows += self._row("Mã ưu đãi", f"{voucher_code} (giảm {discount:,}đ)")
+            else:
+                rows += self._row("Mã ưu đãi", voucher_code)
+
+        checkin_code = (getattr(reservation, "checkin_code", None) or "").strip()
+        if checkin_code:
+            rows += self._row("Mã Check-in QR", checkin_code)
+        return rows
+
+    def _qr_ticket_block(self, reservation) -> str:
+        """Khối hiển thị vé QR trực tiếp trong email xác nhận để khách quét tại quán."""
+        checkin_code = (getattr(reservation, "checkin_code", None) or "").strip()
+        if not checkin_code:
+            return ""
+        qr_data = urllib.parse.quote(checkin_code, safe="")
+        qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data={qr_data}"
+        return (
+            '<div style="margin:18px 0 6px; padding:16px; text-align:center; '
+            'background-color:#faf6f0; border:1px dashed #c8a97e; border-radius:12px;">'
+            '<div style="font-size:12px; font-weight:700; letter-spacing:0.08em; '
+            'text-transform:uppercase; color:#7c2d2d; margin-bottom:10px;">'
+            "Vé QR Check-in tại nhà hàng"
+            "</div>"
+            f'<img src="{self._escape(qr_url)}" width="140" height="140" '
+            'alt="Mã QR Check-in" style="display:inline-block; border-radius:8px; '
+            'border:1px solid #eadfd2; background:#ffffff; padding:4px;">'
+            f'<div style="margin-top:8px; font-family:monospace; font-size:15px; '
+            f'font-weight:700; letter-spacing:0.06em; color:#2b211c;">'
+            f"{self._escape(checkin_code)}"
+            "</div>"
+            '<div style="margin-top:4px; font-size:12px; color:#8a7f76;">'
+            "Đưa mã này cho lễ tân quét khi tới quán để check-in &amp; cộng điểm thưởng."
+            "</div>"
+            "</div>"
+        )
+
     @staticmethod
     def _customer_email(customer) -> str | None:
         """Lấy email của khách hàng; tự chuyển hướng sang email nhận thông báo nếu là email demo."""
@@ -853,15 +1003,20 @@ class EmailService:
         return {
             "provider": config["provider"],
             "configured": config["provider"] != "mock",
+            "storage": "neon_db",
             "gmail_script_url": gas["url"],
             "has_script_token": bool(gas["token"]),
             "smtp_host": smtp["host"],
             "smtp_port": smtp["port"],
             "smtp_user": smtp["user"],
             "has_password": bool(smtp["password"]),
-            "owner_notification_email": (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip(),
+            "owner_notification_email": _cfg_get("OWNER_NOTIFICATION_EMAIL"),
             "from_address": config["from"],
         }
+
+    def save_email_settings_to_db(self, db, updates: dict[str, str]) -> dict[str, str]:
+        """Lưu cấu hình email vào database system_settings qua instance email_service."""
+        return save_email_settings_to_db(db, updates)
 
     async def send_test_notification(self, target_email: str) -> dict:
         """Gửi email kiểm tra trực tiếp để xác nhận luồng Gmail hoạt động ngay lập tức."""
@@ -1141,6 +1296,7 @@ class EmailService:
             self._row("Mã đặt bàn", f"#{reservation.id}")
             + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
             + self._row("Số khách", str(reservation.guest_count))
+            + self._extra_booking_rows(reservation)
         )
 
         if reservation.special_request:
@@ -1191,124 +1347,102 @@ class EmailService:
 
     async def send_confirmed(self, customer, branch, reservation):
         """
-        Gửi thông báo xác nhận đặt bàn tới cả khách hàng và nhà hàng
-        (trạng thái CONFIRMED).
-
-        Args:
-            customer: Người dùng (khách hàng) đặt bàn.
-            branch: Chi nhánh nhà hàng.
-            reservation: Đơn đặt bàn đã được xác nhận.
+        Gửi thông báo xác nhận đặt bàn tới khách hàng (kèm vé QR Check-in).
+        Quản lý là người thao tác xác nhận nên không gửi ngược lại cho quản lý.
         """
 
         customer_email = self._customer_email(customer)
-        restaurant_email = self._restaurant_email(branch)
 
         if not customer_email:
             logger.warning(
                 "Bỏ qua email xác nhận cho khách: customer %s không có email.",
                 getattr(customer, "id", None),
             )
+            return
 
-        if customer_email:
-            subject = f"Đã xác nhận đặt bàn: {branch.name} - #{reservation.id}"
+        subject = f"Đã xác nhận đặt bàn: {branch.name} - #{reservation.id}"
 
-            body = self._base_html(
-                "Đặt bàn của bạn đã được xác nhận",
-                f"<p>Chào {self._escape(customer.full_name)}, "
-                "nhà hàng đã xác nhận đơn đặt bàn của bạn.</p>"
-                + self._branch_rows(branch)
-                + self._row("Mã đặt bàn", f"#{reservation.id}")
-                + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
-                + self._row("Số khách", str(reservation.guest_count))
-                + self._table_row(reservation)
-                + self._row("Trạng thái", "✅ Đã xác nhận"),
-            )
+        body = self._base_html(
+            "Đặt bàn của bạn đã được xác nhận",
+            f"<p>Chào {self._escape(customer.full_name)}, "
+            "nhà hàng đã xác nhận đơn đặt bàn của bạn.</p>"
+            + self._branch_rows(branch)
+            + self._row("Mã đặt bàn", f"#{reservation.id}")
+            + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
+            + self._row("Số khách", str(reservation.guest_count))
+            + self._table_row(reservation)
+            + self._extra_booking_rows(reservation)
+            + self._row("Trạng thái", "✅ Đã xác nhận")
+            + self._qr_ticket_block(reservation),
+        )
 
-            await self._send(customer_email, subject, body)
-
-        if restaurant_email:
-            await self._send(
-                restaurant_email,
-                f"Đã xác nhận đơn đặt bàn #{reservation.id} - {branch.name}",
-                self._base_html(
-                    "Bạn đã xác nhận đơn đặt bàn",
-                    f"<p>Đơn đặt bàn #{reservation.id} của khách "
-                    f"{self._escape(customer.full_name)} đã được xác nhận.</p>"
-                    + self._branch_rows(branch)
-                    + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
-                    + self._row("Số khách", str(reservation.guest_count))
-                    + self._table_row(reservation)
-                    + self._row("Khách hàng", customer.full_name)
-                    + self._row("Điện thoại", customer.phone or "—")
-                    + self._row("Trạng thái", "✅ Đã xác nhận"),
-                ),
-            )
-        else:
-            logger.warning(
-                "Bỏ qua email xác nhận cho nhà hàng: branch %s không có email chủ sở hữu.",
-                getattr(branch, "id", None),
-            )
+        await self._send(customer_email, subject, body)
 
     async def send_rejected(self, customer, branch, reservation, reason: str):
         """
-        Gửi thông báo từ chối đặt bàn tới cả khách hàng và nhà hàng
-        (trạng thái REJECTED).
-
-        Args:
-            customer: Người dùng (khách hàng) đặt bàn.
-            branch: Chi nhánh nhà hàng.
-            reservation: Đơn đặt bàn bị từ chối.
-            reason (str): Lý do nhà hàng từ chối.
+        Gửi thông báo từ chối đặt bàn tới khách hàng (trạng thái REJECTED).
+        Quản lý là người thao tác từ chối nên không gửi ngược lại cho quản lý.
         """
 
         customer_email = self._customer_email(customer)
-        restaurant_email = self._restaurant_email(branch)
 
         if not customer_email:
             logger.warning(
                 "Bỏ qua email từ chối cho khách: customer %s không có email.",
                 getattr(customer, "id", None),
             )
+            return
 
-        if customer_email:
-            subject = f"Từ chối đặt bàn: {branch.name} - #{reservation.id}"
+        subject = f"Từ chối đặt bàn: {branch.name} - #{reservation.id}"
 
-            body = self._base_html(
-                "Đặt bàn của bạn bị từ chối",
-                f"<p>Chào {self._escape(customer.full_name)}, "
-                "rất tiếc nhà hàng không thể nhận đơn đặt bàn của bạn lúc này.</p>"
-                + self._branch_rows(branch)
-                + self._row("Mã đặt bàn", f"#{reservation.id}")
-                + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
-                + self._row("Lý do từ chối", reason)
-                + self._row("Trạng thái", "❌ Đã từ chối"),
-            )
+        body = self._base_html(
+            "Đặt bàn của bạn bị từ chối",
+            f"<p>Chào {self._escape(customer.full_name)}, "
+            "rất tiếc nhà hàng không thể nhận đơn đặt bàn của bạn lúc này.</p>"
+            + self._branch_rows(branch)
+            + self._row("Mã đặt bàn", f"#{reservation.id}")
+            + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
+            + self._extra_booking_rows(reservation)
+            + self._row("Lý do từ chối", reason)
+            + self._row("Trạng thái", "❌ Đã từ chối"),
+        )
 
-            await self._send(customer_email, subject, body)
+        await self._send(customer_email, subject, body)
 
-        if restaurant_email:
-            await self._send(
-                restaurant_email,
-                f"Đã từ chối đơn đặt bàn #{reservation.id} - {branch.name}",
-                self._base_html(
-                    "Bạn đã từ chối đơn đặt bàn",
-                    f"<p>Đơn đặt bàn #{reservation.id} của khách "
-                    f"{self._escape(customer.full_name)} đã bị từ chối. "
-                    "Bàn đã được trả lại danh sách bàn trống.</p>"
-                    + self._branch_rows(branch)
-                    + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
-                    + self._row("Số khách", str(reservation.guest_count))
-                    + self._row("Lý do từ chối", reason)
-                    + self._row("Khách hàng", customer.full_name)
-                    + self._row("Điện thoại", customer.phone or "—")
-                    + self._row("Trạng thái", "❌ Đã từ chối"),
-                ),
-            )
-        else:
+    async def send_completed(self, customer, branch, reservation, points_earned: int = 0):
+        """Gửi email cảm ơn & thông báo cộng điểm thưởng cho khách sau khi check-in QR."""
+        customer_email = self._customer_email(customer)
+        if not customer_email:
             logger.warning(
-                "Bỏ qua email từ chối cho nhà hàng: branch %s không có email chủ sở hữu.",
-                getattr(branch, "id", None),
+                "Bỏ qua email hoàn tất check-in: customer %s không có email.",
+                getattr(customer, "id", None),
             )
+            return
+
+        rows = (
+            self._branch_rows(branch)
+            + self._row("Mã đặt bàn", f"#{reservation.id}")
+            + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
+            + self._row("Số khách", str(reservation.guest_count))
+            + self._table_row(reservation)
+            + self._extra_booking_rows(reservation)
+        )
+        if points_earned and int(points_earned) > 0:
+            rows += self._row("Điểm thưởng nhận thêm", f"+{int(points_earned)} điểm")
+        total_points = getattr(customer, "loyalty_points", None)
+        if total_points is not None:
+            rows += self._row("Tổng điểm tích lũy", f"{int(total_points)} điểm")
+        rows += self._row("Trạng thái", "🎉 Đã hoàn tất Check-in")
+
+        subject = f"Check-in thành công: {branch.name} - #{reservation.id}"
+        body = self._base_html(
+            "Check-in thành công & tích điểm thưởng",
+            f"<p>Chào {self._escape(customer.full_name)}, cảm ơn bạn đã dùng bữa tại "
+            f"<strong>{self._escape(branch.name)}</strong>! "
+            "Vé đặt bàn của bạn đã được check-in thành công.</p>"
+            + rows,
+        )
+        await self._send(customer_email, subject, body)
 
     async def send_cancelled(self, customer, branch, reservation):
         """
@@ -1331,6 +1465,7 @@ class EmailService:
                 f"{self._escape(branch.name)} đã được hủy.</p>"
                 + self._branch_rows(branch)
                 + self._row("Thời gian", self._format_datetime(reservation.reservation_time))
+                + self._extra_booking_rows(reservation)
                 + self._row("Trạng thái", "🚫 Đã hủy"),
             )
 

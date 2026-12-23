@@ -464,11 +464,18 @@
                 <div class="form-group">
                     <label for="cfg-gas-token">Mã bảo mật tùy chọn (GMAIL_SCRIPT_TOKEN)</label>
                     <input type="password" id="cfg-gas-token" placeholder="Để trống nếu không đặt biến T trong script">
+                    <label id="cfg-clear-gas-token-wrap" class="qr-auto-check" style="margin-top:6px;" hidden>
+                        <input type="checkbox" id="cfg-clear-gas-token">
+                        <span>Xóa mã bảo mật đã lưu</span>
+                    </label>
                 </div>
                 <div class="form-group">
                     <label for="cfg-owner-email">Gmail nhận thông báo quản lý (dùng cho cả tài khoản mẫu)</label>
                     <input type="email" id="cfg-owner-email" placeholder="VD: quanly@gmail.com">
                 </div>
+                <p style="margin:-6px 0 12px;font-size:0.78rem;color:var(--muted);line-height:1.45;">
+                    Cấu hình được lưu trực tiếp trên <strong>Neon Database</strong> (không mất khi Render khởi động lại).
+                </p>
 
                 <details style="margin:12px 0 14px;border:1px solid var(--line, #eadfd2);border-radius:10px;padding:10px 12px;">
                     <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;color:var(--muted);">Tùy chọn cũ: SMTP Gmail (chỉ chạy Local, bị chặn trên Render Free)</summary>
@@ -508,7 +515,7 @@
     <script src="../js/api.js?v=3"></script>
     <script src="../js/dashboard.js?v=4"></script>
     <script src="../js/jsqr.min.js"></script>
-    <script src="../js/owner-analytics.js?v=6"></script>
+    <script src="../js/owner-analytics.js?v=7"></script>
     <script src="../js/theme.js"></script>
 </body>
 

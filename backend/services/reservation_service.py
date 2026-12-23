@@ -20,6 +20,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
@@ -209,6 +210,60 @@ def _load_notification_context(
         .filter(Reservation.id == reservation_id)
         .first()
     )
+
+
+def _build_notification_snapshot(
+    notification: Reservation,
+) -> tuple[SimpleNamespace, SimpleNamespace, SimpleNamespace]:
+    """
+    Sao chép dữ liệu cần thiết sang SimpleNamespace tách rời khỏi SQLAlchemy session.
+    Tránh lỗi DetachedInstanceError khi background task gửi email chạy sau lúc
+    request đã đóng session hoặc gọi db.expunge().
+    """
+    customer = notification.customer
+    cust_user = getattr(customer, "user", None)
+    branch = notification.branch
+    restaurant = getattr(branch, "restaurant", None)
+    owner = getattr(restaurant, "owner", None)
+
+    customer_snap = SimpleNamespace(
+        id=getattr(customer, "id", None),
+        full_name=getattr(customer, "full_name", None) or "Quý khách",
+        phone=getattr(customer, "phone", None),
+        loyalty_points=getattr(customer, "loyalty_points", None),
+        user=SimpleNamespace(email=getattr(cust_user, "email", None)) if cust_user else None,
+    )
+    restaurant_snap = (
+        SimpleNamespace(
+            id=getattr(restaurant, "id", None),
+            name=getattr(restaurant, "name", None),
+            description=getattr(restaurant, "description", None),
+            owner=SimpleNamespace(email=getattr(owner, "email", None)) if owner else None,
+        )
+        if restaurant
+        else None
+    )
+    branch_snap = SimpleNamespace(
+        id=getattr(branch, "id", None),
+        restaurant_id=getattr(branch, "restaurant_id", None),
+        name=getattr(branch, "name", None) or "TableReserve",
+        address=getattr(branch, "address", None),
+        phone=getattr(branch, "phone", None),
+        restaurant=restaurant_snap,
+    )
+    reservation_snap = SimpleNamespace(
+        id=getattr(notification, "id", None),
+        table_number=getattr(notification, "table_number", None),
+        seating_area=getattr(notification, "seating_area", None),
+        checkin_code=getattr(notification, "checkin_code", None),
+        voucher_code=getattr(notification, "voucher_code", None),
+        discount_amount=getattr(notification, "discount_amount", 0),
+        guest_count=getattr(notification, "guest_count", 1),
+        reservation_time=getattr(notification, "reservation_time", None),
+        special_request=getattr(notification, "special_request", None),
+        status=getattr(notification, "status", None),
+    )
+    return customer_snap, branch_snap, reservation_snap
 
 
 async def _run_external_task(
@@ -485,19 +540,20 @@ async def create_reservation(
                 reservation.id,
             )
         else:
+            cust_snap, branch_snap, res_snap = _build_notification_snapshot(notification)
             _create_external_task(
                 "send_booking_received",
                 email_service.send_booking_received(
-                    notification.customer,
-                    notification.branch,
-                    notification,
+                    cust_snap,
+                    branch_snap,
+                    res_snap,
                 ),
             )
 
             _create_external_task(
                 "broadcast_new_reservation",
                 manager.broadcast_to_restaurant(
-                    notification.branch.restaurant_id,
+                    int(branch_snap.restaurant_id),
                     {
                         "event": "new_reservation",
                         "data": reservation.id,
@@ -716,12 +772,13 @@ async def cancel_reservation(
                 reservation.id,
             )
         else:
+            cust_snap, branch_snap, res_snap = _build_notification_snapshot(notification)
             _create_external_task(
                 "send_cancelled",
                 email_service.send_cancelled(
-                    notification.customer,
-                    notification.branch,
-                    notification,
+                    cust_snap,
+                    branch_snap,
+                    res_snap,
                 ),
             )
             _create_external_task(
@@ -856,12 +913,13 @@ async def confirm_reservation(
                 reservation.id,
             )
         else:
+            cust_snap, branch_snap, res_snap = _build_notification_snapshot(notification)
             _create_external_task(
                 "send_confirmed",
                 email_service.send_confirmed(
-                    notification.customer,
-                    notification.branch,
-                    notification,
+                    cust_snap,
+                    branch_snap,
+                    res_snap,
                 ),
             )
 
@@ -1024,12 +1082,13 @@ async def reject_reservation(
                 reservation.id,
             )
         else:
+            cust_snap, branch_snap, res_snap = _build_notification_snapshot(notification)
             _create_external_task(
                 "send_rejected",
                 email_service.send_rejected(
-                    notification.customer,
-                    notification.branch,
-                    notification,
+                    cust_snap,
+                    branch_snap,
+                    res_snap,
                     reason,
                 ),
             )
@@ -1137,6 +1196,23 @@ async def complete_reservation(
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Lỗi hệ thống khi check-in hoàn tất đơn.",
+            )
+
+        notification = _load_notification_context(db, reservation.id)
+        if (
+            notification is not None
+            and notification.customer is not None
+            and notification.branch is not None
+        ):
+            cust_snap, branch_snap, res_snap = _build_notification_snapshot(notification)
+            _create_external_task(
+                "send_completed",
+                email_service.send_completed(
+                    cust_snap,
+                    branch_snap,
+                    res_snap,
+                    points_earned=points_earned,
+                ),
             )
 
         if branch is not None:

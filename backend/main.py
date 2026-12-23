@@ -19,7 +19,7 @@ logging.basicConfig(
 )
 logging.getLogger("backend").setLevel(logging.INFO)
 
-from backend.database import engine, Base, ensure_schema_migrations
+from backend.database import engine, Base, SessionLocal, ensure_schema_migrations
 from backend.routers import (
     articles_router,
     auth_router,
@@ -30,7 +30,11 @@ from backend.routers import (
     websocket_router,
 )
 from backend.services.dijkstra_service import load_merged_cached_graph
-from backend.services.email_service import email_service, log_email_status
+from backend.services.email_service import (
+    email_service,
+    load_email_settings_from_db,
+    log_email_status,
+)
 from backend.services.gmaps_photo_service import load_photo_cache
 
 @asynccontextmanager
@@ -42,6 +46,8 @@ async def lifespan(app: FastAPI):
     )
     Base.metadata.create_all(bind=engine)
     ensure_schema_migrations()
+    # Nạp cấu hình email lưu bền vững trên Neon PostgreSQL (đồng bộ .env local nếu chưa có).
+    load_email_settings_from_db(SessionLocal)
     # Nạp cache URL ảnh Google Maps ngoài DB & đồ thị đường bộ nén CSR vào RAM.
     load_photo_cache()
     load_merged_cached_graph()

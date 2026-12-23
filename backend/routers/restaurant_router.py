@@ -461,6 +461,7 @@ async def reject_res(
 class EmailConfigUpdate(BaseModel):
     gmail_script_url: Optional[str] = None
     gmail_script_token: Optional[str] = None
+    clear_script_token: Optional[bool] = False
     smtp_user: Optional[str] = None
     smtp_password: Optional[str] = None
     owner_notification_email: Optional[str] = None
@@ -546,10 +547,11 @@ async def save_owner_email_config(
         updates["GMAIL_SCRIPT_URL"] = script_url
         os.environ["GMAIL_SCRIPT_URL"] = script_url
 
-    if payload.gmail_script_token is not None and payload.gmail_script_token.strip():
+    if payload.clear_script_token:
+        updates["GMAIL_SCRIPT_TOKEN"] = ""
+    elif payload.gmail_script_token is not None and payload.gmail_script_token.strip():
         script_token = payload.gmail_script_token.strip()
         updates["GMAIL_SCRIPT_TOKEN"] = script_token
-        os.environ["GMAIL_SCRIPT_TOKEN"] = script_token
 
     if payload.smtp_user is not None:
         smtp_user = payload.smtp_user.strip()
@@ -588,9 +590,14 @@ async def save_owner_email_config(
                 restaurant.description = (desc + f"\nEmail liên hệ: {owner_email}").strip()
             db.commit()
 
-    _upsert_env_keys(updates)
+    email_service.save_email_settings_to_db(db, updates)
+    if not (os.getenv("RENDER") or "").strip():
+        try:
+            _upsert_env_keys(updates)
+        except OSError:
+            pass
     return {
-        "detail": "Đã lưu cấu hình Gmail thành công.",
+        "detail": "Đã lưu cấu hình Gmail vào Neon Database thành công.",
         **email_service.get_email_status(),
     }
 
@@ -600,8 +607,14 @@ async def test_owner_email(
     payload: EmailTestRequest,
     current_user: models.User = Depends(get_current_restaurant_owner),
 ):
-    """Gửi email kiểm tra ngay lập tức để xác thực Gmail App Password hoạt động."""
-    target = (payload.target_email or "").strip() or os.getenv("OWNER_NOTIFICATION_EMAIL") or os.getenv("SMTP_USER") or current_user.email
+    """Gửi email kiểm tra ngay lập tức để xác thực luồng Gmail hoạt động."""
+    status_info = email_service.get_email_status()
+    target = (
+        (payload.target_email or "").strip()
+        or status_info.get("owner_notification_email")
+        or status_info.get("smtp_user")
+        or current_user.email
+    )
     try:
         return await email_service.send_test_notification(target)
     except ValueError as exc:

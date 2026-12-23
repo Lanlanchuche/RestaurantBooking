@@ -33,6 +33,7 @@ def make_customer(
         id=customer_id,
         full_name=full_name,
         phone=phone,
+        loyalty_points=180,
         user=SimpleNamespace(email=email),
     )
 
@@ -58,9 +59,11 @@ def make_reservation(**overrides):
     data = {
         "id": 42,
         "table_number": 7,
+        "seating_area": "window",
+        "checkin_code": "TR-000042-ABCD",
         "guest_count": 4,
-        # 10:00 UTC = 17:00 giờ Việt Nam.
-        "reservation_time": datetime(2026, 1, 1, 10, 0, 0),
+        # Lưu naive theo giờ Việt Nam (UTC+7): 17:00.
+        "reservation_time": datetime(2026, 1, 1, 17, 0, 0),
         "special_request": "Bàn gần cửa sổ",
         "status": "PENDING",
     }
@@ -105,11 +108,13 @@ def sent_messages(monkeypatch, service):
 # ----------------------------------------------------------------------
 
 
-def test_format_datetime_converts_utc_to_vietnam(service):
+def test_format_datetime_preserves_naive_vietnam_time_and_converts_aware_utc(service):
+    # Naive datetime từ reservation_service đã là giờ Việt Nam -> KHÔNG cộng thêm +7h.
     assert (
-        service._format_datetime(datetime(2026, 1, 1, 0, 0))
-        == "01/01/2026 07:00"
+        service._format_datetime(datetime(2026, 1, 1, 17, 0))
+        == "01/01/2026 17:00"
     )
+    # Timezone-aware UTC -> chuyển sang giờ Việt Nam (UTC+7).
     assert (
         service._format_datetime(
             datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
@@ -174,11 +179,13 @@ def test_send_booking_received_sends_to_customer_and_restaurant(
     assert "Đã nhận yêu cầu đặt bàn" in customer_mail["subject"]
     assert "Đơn đặt bàn mới cần xác nhận" in restaurant_mail["subject"]
     assert "17:00" in customer_mail["html"]
+    assert "TR-000042-ABCD" in customer_mail["html"]
+    assert "Cạnh cửa sổ / ban công" in customer_mail["html"]
     assert "1 Tràng Tiền" in customer_mail["html"]
     assert "Bàn gần cửa sổ" in restaurant_mail["html"]
 
 
-def test_send_confirmed_handles_missing_table_number(service, sent_messages):
+def test_send_confirmed_sends_only_to_customer_with_qr_ticket(service, sent_messages):
     asyncio.run(
         service.send_confirmed(
             make_customer(),
@@ -189,19 +196,19 @@ def test_send_confirmed_handles_missing_table_number(service, sent_messages):
 
     assert [message["to"] for message in sent_messages] == [
         "customer@example.com",
-        "owner@example.com",
     ]
 
-    customer_mail, restaurant_mail = sent_messages
+    customer_mail = sent_messages[0]
 
     assert "Đã xác nhận đặt bàn" in customer_mail["subject"]
-    assert "Đã xác nhận đơn đặt bàn" in restaurant_mail["subject"]
     assert "Nhà hàng sẽ sắp xếp khi xác nhận" in customer_mail["html"]
-    assert "Nhà hàng sẽ sắp xếp khi xác nhận" in restaurant_mail["html"]
+    assert "TR-000042-ABCD" in customer_mail["html"]
+    assert "api.qrserver.com/v1/create-qr-code" in customer_mail["html"]
+    assert "Cạnh cửa sổ / ban công" in customer_mail["html"]
     assert "Đã xác nhận" in customer_mail["html"]
 
 
-def test_send_rejected_escapes_reason(service, sent_messages):
+def test_send_rejected_sends_only_to_customer_and_escapes_reason(service, sent_messages):
     asyncio.run(
         service.send_rejected(
             make_customer(),
@@ -213,32 +220,49 @@ def test_send_rejected_escapes_reason(service, sent_messages):
 
     assert [message["to"] for message in sent_messages] == [
         "customer@example.com",
-        "owner@example.com",
     ]
 
-    for message in sent_messages:
-        assert "&lt;b&gt;Hết bàn&lt;/b&gt;" in message["html"]
-
+    assert "&lt;b&gt;Hết bàn&lt;/b&gt;" in sent_messages[0]["html"]
     assert "Từ chối đặt bàn" in sent_messages[0]["subject"]
-    assert "Đã từ chối đơn đặt bàn" in sent_messages[1]["subject"]
+    assert "TR-000042-ABCD" in sent_messages[0]["html"]
 
 
-def test_send_confirmed_skips_missing_restaurant_email(service, sent_messages):
-    """Thiếu email chủ nhà hàng vẫn gửi được email cho khách, không raise."""
+def test_send_confirmed_skips_missing_customer_email(service, sent_messages):
+    """Thiếu email khách vẫn an toàn, không raise."""
 
     asyncio.run(
         service.send_confirmed(
-            make_customer(),
-            make_branch(owner_email=None),
+            make_customer(email=None),
+            make_branch(),
             make_reservation(),
         )
     )
 
-    assert [message["to"] for message in sent_messages] == ["customer@example.com"]
+    assert sent_messages == []
+
+
+def test_send_completed_sends_checkin_points_to_customer(service, sent_messages):
+    asyncio.run(
+        service.send_completed(
+            make_customer(),
+            make_branch(),
+            make_reservation(),
+            points_earned=90,
+        )
+    )
+
+    assert [message["to"] for message in sent_messages] == [
+        "customer@example.com",
+    ]
+    mail = sent_messages[0]
+    assert "Check-in thành công" in mail["subject"]
+    assert "+90 điểm" in mail["html"]
+    assert "180 điểm" in mail["html"]
+    assert "TR-000042-ABCD" in mail["html"]
 
 
 def test_send_rejected_skips_missing_customer_email(service, sent_messages):
-    """Thiếu email khách vẫn gửi được email cho nhà hàng, không raise."""
+    """Thiếu email khách vẫn an toàn, không raise và không gửi ngược lại cho quản lý."""
 
     asyncio.run(
         service.send_rejected(
@@ -249,7 +273,7 @@ def test_send_rejected_skips_missing_customer_email(service, sent_messages):
         )
     )
 
-    assert [message["to"] for message in sent_messages] == ["owner@example.com"]
+    assert sent_messages == []
 
 
 def test_send_cancelled_sends_distinct_emails(service, sent_messages):
@@ -273,8 +297,9 @@ def test_send_cancelled_sends_distinct_emails(service, sent_messages):
 
 
 def clear_email_env(monkeypatch):
-    """Xoá toàn bộ cấu hình email để test chế độ auto."""
+    """Xoá toàn bộ cấu hình email (env + DB cache) để test chế độ auto."""
 
+    email_module._DB_EMAIL_SETTINGS.clear()
     for name in (
         "EMAIL_PROVIDER",
         "EMAIL_FROM",
@@ -286,6 +311,7 @@ def clear_email_env(monkeypatch):
         "BREVO_API_KEY",
         "GMAIL_SCRIPT_URL",
         "GMAIL_SCRIPT_TOKEN",
+        "OWNER_NOTIFICATION_EMAIL",
         "SMTP_USER",
         "SMTP_PASSWORD",
     ):
@@ -537,6 +563,30 @@ def test_send_via_gas_posts_payload_to_web_app(monkeypatch):
     assert received["body"]["html"] == "<p>Xin chào</p>"
     assert received["body"]["text"] == "Xin chào"
     assert received["body"]["fromName"] == "TableReserve"
+
+
+def test_db_email_settings_override_env_and_no_hardcoded_render_url(monkeypatch):
+    clear_email_env(monkeypatch)
+    assert not hasattr(email_module, "_DEFAULT_RENDER_GAS_URL")
+    assert not hasattr(email_module, "_DEFAULT_RENDER_OWNER_EMAIL")
+
+    monkeypatch.setenv("GMAIL_SCRIPT_URL", "https://script.google.com/macros/s/from-env/exec")
+    monkeypatch.setitem(
+        email_module._DB_EMAIL_SETTINGS,
+        "GMAIL_SCRIPT_URL",
+        "https://script.google.com/macros/s/from-db/exec",
+    )
+    monkeypatch.setitem(
+        email_module._DB_EMAIL_SETTINGS,
+        "GMAIL_SCRIPT_TOKEN",
+        "",
+    )
+    monkeypatch.setenv("GMAIL_SCRIPT_TOKEN", "stale-env-token")
+
+    gas_cfg = email_module._gas_config()
+    assert gas_cfg["url"] == "https://script.google.com/macros/s/from-db/exec"
+    assert gas_cfg["token"] == ""
+    assert email_module.email_service.get_email_status()["storage"] == "neon_db"
 
 
 # ----------------------------------------------------------------------
