@@ -7,7 +7,7 @@ schemas.py
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from backend.models import ReservationStatus, UserRole
 
@@ -72,6 +72,13 @@ class CustomerCreate(BaseModel):
     phone: Optional[str] = None
     address: Optional[str] = None
 
+    @field_validator("password")
+    @classmethod
+    def validate_password_has_letter(cls, v: str) -> str:
+        if len(v or "") < 6 or not any(ch.isalpha() for ch in (v or "")):
+            raise ValueError("Mật khẩu phải có tối thiểu 6 ký tự và chứa ít nhất 1 chữ cái.")
+        return v
+
 
 class CustomerProfileResponse(BaseModel):
     """Schema trả về thông tin hồ sơ Khách hàng."""
@@ -98,6 +105,13 @@ class RestaurantOwnerCreate(BaseModel):
     """Schema input cho đăng ký Chủ nhà hàng (chưa có thông tin quán)."""
     email: EmailStr
     password: str = Field(..., min_length=6)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_has_letter(cls, v: str) -> str:
+        if len(v or "") < 6 or not any(ch.isalpha() for ch in (v or "")):
+            raise ValueError("Mật khẩu phải có tối thiểu 6 ký tự và chứa ít nhất 1 chữ cái.")
+        return v
 
 
 class RestaurantCreate(BaseModel):

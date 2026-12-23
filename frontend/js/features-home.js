@@ -51,12 +51,9 @@
     window.trHomeCardThumbExtra = function (branch) {
         const bid = Number(branch.id);
         const isFav = state.favoritesByBranch.has(bid);
-        const isPoll = state.pollPickedIds.includes(bid);
         return `<div class="card-thumb-actions">
             <button type="button" class="thumb-action-btn${isFav ? " is-fav" : ""}" data-fav-branch="${bid}"
                 title="${isFav ? "Đã lưu trong bộ sưu tập" : "Lưu quán yêu thích"}">♥</button>
-            <button type="button" class="thumb-action-btn${isPoll ? " is-poll" : ""}" data-poll-pick="${bid}"
-                title="Chọn vào bình chọn nhóm bạn">🗳</button>
         </div>`;
     };
 
@@ -80,10 +77,19 @@
         return true;
     };
 
-    /* ===================== #9 PROMO VOUCHER CARDS ===================== */
+    /* ===================== #9 PROMO VOUCHER CARDS (UPRIGHT PHOTO CAROUSEL) ===================== */
     function initPromoVoucherCards() {
-        document.querySelectorAll(".promo-card[data-voucher]").forEach((card) => {
+        const track = document.getElementById("promo-carousel-track");
+        const prevBtn = document.getElementById("promo-prev");
+        const nextBtn = document.getElementById("promo-next");
+        const progressFill = document.getElementById("promo-progress-fill");
+
+        document.querySelectorAll(".promo-vcard[data-voucher], .promo-card[data-voucher]").forEach((card) => {
             const pick = () => {
+                if (card.dataset.justDragged === "1") {
+                    card.dataset.justDragged = "0";
+                    return;
+                }
                 const code = card.dataset.voucher;
                 if (!code) return;
                 localStorage.setItem("tr-pending-voucher", code);
@@ -99,6 +105,106 @@
                     pick();
                 }
             });
+        });
+
+        if (!track) return;
+
+        const updateCarouselUI = () => {
+            const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+            if (prevBtn) prevBtn.disabled = track.scrollLeft <= 4;
+            if (nextBtn) nextBtn.disabled = maxScroll <= 4 || track.scrollLeft >= maxScroll - 4;
+            if (progressFill) {
+                const ratio = maxScroll <= 4 ? 1 : 0.25 + 0.75 * (track.scrollLeft / maxScroll);
+                progressFill.style.width = `${Math.min(100, Math.round(ratio * 100))}%`;
+            }
+        };
+
+        prevBtn?.addEventListener("click", () => {
+            track.scrollBy({ left: -272, behavior: "smooth" });
+        });
+        nextBtn?.addEventListener("click", () => {
+            track.scrollBy({ left: 272, behavior: "smooth" });
+        });
+        track.addEventListener("scroll", updateCarouselUI, { passive: true });
+        window.addEventListener("resize", updateCarouselUI);
+
+        // Hỗ trợ kéo chuột qua lại trên máy tính
+        let isDown = false;
+        let startX = 0;
+        let startScroll = 0;
+        let dragged = false;
+        track.addEventListener("pointerdown", (e) => {
+            if (e.pointerType !== "mouse") return;
+            isDown = true;
+            dragged = false;
+            startX = e.clientX;
+            startScroll = track.scrollLeft;
+        });
+        window.addEventListener("pointermove", (e) => {
+            if (!isDown) return;
+            const dx = e.clientX - startX;
+            if (Math.abs(dx) > 6) {
+                dragged = true;
+                track.classList.add("is-dragging");
+            }
+            if (dragged) {
+                track.scrollLeft = startScroll - dx;
+            }
+        });
+        window.addEventListener("pointerup", () => {
+            if (!isDown) return;
+            isDown = false;
+            track.classList.remove("is-dragging");
+            if (dragged) {
+                track.querySelectorAll(".promo-vcard").forEach((c) => {
+                    c.dataset.justDragged = "1";
+                });
+                window.setTimeout(() => {
+                    track.querySelectorAll(".promo-vcard").forEach((c) => {
+                        c.dataset.justDragged = "0";
+                    });
+                }, 60);
+            }
+        });
+
+        updateCarouselUI();
+    }
+
+    function hydratePromoCardPhotos(branches) {
+        const cards = Array.from(document.querySelectorAll(".promo-vcard[data-voucher]"));
+        if (!cards.length || !Array.isArray(branches) || !branches.length) return;
+
+        const used = new Set();
+        const photoBranches = branches
+            .filter((b) => {
+                const url = (Array.isArray(b.photos) && b.photos[0]) || b.image_url || "";
+                return typeof url === "string" && url.startsWith("http");
+            })
+            .sort((a, b) => (Number(b.average_rating) || 0) - (Number(a.average_rating) || 0));
+
+        cards.forEach((card) => {
+            const pick = photoBranches.find((b) => {
+                const url = (Array.isArray(b.photos) && b.photos[0]) || b.image_url || "";
+                return !used.has(url);
+            });
+            if (!pick) return;
+            const url = (Array.isArray(pick.photos) && pick.photos[0]) || pick.image_url;
+            used.add(url);
+            const img = card.querySelector(".promo-vcard-bg");
+            const place = card.querySelector(".promo-vcard-place");
+            if (img && url) {
+                const fallback = img.getAttribute("src");
+                img.referrerPolicy = "no-referrer";
+                img.onerror = () => {
+                    img.onerror = null;
+                    if (fallback) img.src = fallback;
+                };
+                img.src = url;
+                img.alt = pick.name || img.alt;
+            }
+            if (place && pick.name) {
+                place.textContent = `📍 ${pick.name}`;
+            }
         });
     }
 
@@ -909,7 +1015,8 @@
 
         const urlPoll = new URLSearchParams(location.search).get("poll");
         if (urlPoll) {
-            void renderPollVoteView(urlPoll);
+            window.location.href = `group.html?poll=${encodeURIComponent(urlPoll)}`;
+            return;
         }
 
         document.getElementById("restaurant-grid")?.addEventListener("click", (e) => {
@@ -995,8 +1102,9 @@
             }
         });
 
-        window.addEventListener("tr:home-branches-loaded", () => {
+        window.addEventListener("tr:home-branches-loaded", (e) => {
             if (state.heatmapVisible) drawTrendMap();
+            hydratePromoCardPhotos(e.detail || getAllBranches());
         });
     });
 })();

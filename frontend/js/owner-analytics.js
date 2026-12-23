@@ -637,11 +637,92 @@
         }
         window.addEventListener("pagehide", stopQrCamera);
 
-        document.getElementById("btn-owner-checkin-open")?.addEventListener("click", () => {
+        const openCheckinModal = () => {
             if (checkinModal) checkinModal.hidden = false;
             showPhotoPreview("");
             setQrStatus("", "info");
             document.getElementById("checkin-code-input")?.focus();
+        };
+        document.getElementById("btn-owner-checkin-open")?.addEventListener("click", openCheckinModal);
+        document.getElementById("dock-btn-qr")?.addEventListener("click", openCheckinModal);
+
+        if (new URLSearchParams(window.location.search).get("open_qr") === "1") {
+            openCheckinModal();
+            if (window.history?.replaceState) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
+
+        // Cấu hình Gmail thông báo
+        const emailModal = document.getElementById("modal-email-config");
+        const emailStatus = document.getElementById("email-config-status");
+        const setEmailStatus = (msg, kind = "info") => {
+            if (!emailStatus) return;
+            emailStatus.className = `qr-scan-status ${kind}`;
+            emailStatus.textContent = msg;
+        };
+        const loadEmailConfig = async () => {
+            setEmailStatus("Đang kiểm tra trạng thái Gmail...", "info");
+            try {
+                const cfg = await api.get("/restaurant/me/email-config");
+                const userEl = document.getElementById("cfg-smtp-user");
+                const ownerEl = document.getElementById("cfg-owner-email");
+                const testEl = document.getElementById("cfg-test-email");
+                if (userEl) userEl.value = cfg.smtp_user || "";
+                if (ownerEl) ownerEl.value = cfg.owner_notification_email || cfg.restaurant_contact_email || "";
+                if (testEl && !testEl.value) testEl.value = cfg.owner_notification_email || cfg.smtp_user || "";
+                if (cfg.configured) {
+                    setEmailStatus(
+                        `Đang hoạt động: ${cfg.provider.toUpperCase()} (${cfg.from_address || cfg.smtp_user}).`,
+                        "success"
+                    );
+                } else {
+                    setEmailStatus(
+                        "Chưa cấu hình SMTP_USER / Mật khẩu ứng dụng Gmail (đang chạy chế độ mock).",
+                        "error"
+                    );
+                }
+            } catch (err) {
+                setEmailStatus(err.message || "Không tải được cấu hình email.", "error");
+            }
+        };
+        document.getElementById("btn-open-email-config")?.addEventListener("click", () => {
+            if (emailModal) emailModal.hidden = false;
+            void loadEmailConfig();
+        });
+        document.getElementById("btn-save-email-config")?.addEventListener("click", async () => {
+            const payload = {
+                smtp_user: document.getElementById("cfg-smtp-user")?.value.trim() || "",
+                smtp_password: document.getElementById("cfg-smtp-password")?.value || "",
+                owner_notification_email: document.getElementById("cfg-owner-email")?.value.trim() || "",
+            };
+            try {
+                const res = await api.post("/restaurant/me/email-config", payload);
+                const pwEl = document.getElementById("cfg-smtp-password");
+                if (pwEl) pwEl.value = "";
+                setEmailStatus(
+                    res.configured
+                        ? `Đã lưu & sẵn sàng gửi qua ${res.provider.toUpperCase()} (${res.smtp_user}).`
+                        : "Đã lưu, nhưng hãy nhập đầy đủ Gmail và Mật khẩu ứng dụng 16 ký tự để kích hoạt.",
+                    res.configured ? "success" : "info"
+                );
+                showToast(res.detail || "Đã lưu cấu hình Gmail.", "success");
+            } catch (err) {
+                setEmailStatus(err.message || "Không lưu được cấu hình.", "error");
+                showToast(err.message || "Không lưu được cấu hình.", "danger");
+            }
+        });
+        document.getElementById("btn-test-email")?.addEventListener("click", async () => {
+            const target = document.getElementById("cfg-test-email")?.value.trim() || "";
+            setEmailStatus("Đang gửi email kiểm tra...", "info");
+            try {
+                const res = await api.post("/restaurant/me/email-test", { target_email: target });
+                setEmailStatus(res.detail || "Đã gửi email thử nghiệm thành công!", "success");
+                showToast(res.detail || "Đã gửi email thử nghiệm!", "success");
+            } catch (err) {
+                setEmailStatus(err.message || "Gửi email kiểm tra thất bại.", "error");
+                showToast(err.message || "Gửi email kiểm tra thất bại.", "danger");
+            }
         });
 
         document.getElementById("btn-qr-camera-start")?.addEventListener("click", () => {

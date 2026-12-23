@@ -142,8 +142,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        if (password.length < 6) {
-            showRegisterError("Mật khẩu phải có độ dài tối thiểu 6 ký tự.");
+        if (password.length < 6 || !/\p{L}/u.test(password)) {
+            showRegisterError("Mật khẩu phải có tối thiểu 6 ký tự và chứa ít nhất 1 chữ cái.");
             passwordInput.focus();
             return;
         }

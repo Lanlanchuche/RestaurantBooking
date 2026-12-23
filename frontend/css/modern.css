@@ -2685,6 +2685,598 @@ img {
     box-shadow: 0 12px 22px -14px rgba(179, 38, 30, 0.95);
 }
 
+@media (max-width: 480px) {
+    .dash-sidebar,
+    .restaurant-nav-bar {
+        padding: 5px 6px;
+        gap: 2px;
+        max-width: calc(100vw - 12px);
+    }
+
+    .dash-sidebar .dash-nav-btn,
+    .restaurant-nav-bar .nav-item-link {
+        min-width: 58px;
+        padding: 7px 8px;
+        font-size: 0.62rem;
+    }
+}
+
+/* ==========================================================================
+   Shopee-style unified contact & address card (book.html)
+   ========================================================================== */
+.shopee-contact-card {
+    position: relative;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+    margin-bottom: 18px;
+}
+
+.shopee-card-stripe {
+    height: 4px;
+    width: 100%;
+    background: repeating-linear-gradient(
+        -45deg,
+        #b83227,
+        #b83227 14px,
+        #ffffff 14px,
+        #ffffff 22px,
+        #2563eb 22px,
+        #2563eb 36px,
+        #ffffff 36px,
+        #ffffff 44px
+    );
+}
+
+.shopee-contact-summary {
+    padding: 16px 18px;
+}
+
+.shopee-contact-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.shopee-contact-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--brand, #b83227);
+}
+
+.shopee-change-btn {
+    border: 1px solid rgba(184, 50, 39, 0.28);
+    background: rgba(184, 50, 39, 0.06);
+    color: var(--brand, #b83227);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.shopee-change-btn:hover {
+    background: var(--brand, #b83227);
+    color: #fff;
+}
+
+.shopee-contact-person {
+    font-size: 0.96rem;
+    color: var(--ink);
+    line-height: 1.4;
+}
+
+.shopee-contact-sep {
+    color: var(--muted);
+    margin: 0 6px;
+}
+
+.shopee-contact-addr {
+    margin-top: 4px;
+    font-size: 0.86rem;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.shopee-contact-editor {
+    padding: 16px 18px 18px;
+    border-top: 1px dashed var(--line);
+    background: var(--cream);
+}
+
+.shopee-editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 640px) {
+    .shopee-editor-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.shopee-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: center;
+}
+
+.shopee-editor-actions .btn-done-contact {
+    margin-left: auto;
+}
+
+/* ==========================================================================
+   Bàn nhóm (group.html)
+   ========================================================================== */
+.group-tabs-bar {
+    display: inline-flex;
+    gap: 6px;
+    padding: 5px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    margin-bottom: 18px;
+}
+
+.group-tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.group-tab-btn.active {
+    background: var(--brand, #b83227);
+    color: #fff;
+}
+
+.group-midpoint-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+}
+
+@media (max-width: 900px) {
+    .group-midpoint-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.group-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 18px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+}
+
+.group-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.group-card-head h2 {
+    margin: 0;
+    font-size: 1.08rem;
+}
+
+.group-card-sub {
+    margin: 6px 0 12px;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.group-status-note {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.group-members-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.group-member-row {
+    display: grid;
+    grid-template-columns: 12px 92px 135px minmax(0, 1fr) auto auto;
+    gap: 6px;
+    align-items: center;
+}
+
+@media (max-width: 720px) {
+    .group-member-row {
+        grid-template-columns: 12px 1fr 1fr;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+    }
+    .group-member-row .gm-addr {
+        grid-column: 1 / -1;
+    }
+}
+
+.group-member-row input,
+.group-member-row select {
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.82rem;
+    min-width: 0;
+}
+
+.group-member-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.gm-remove {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.group-midpoint-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    align-items: center;
+}
+
+.group-midpoint-map {
+    width: 100%;
+    height: 360px;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-top: 10px;
+    border: 1px solid var(--line);
+}
+
+.group-midpoint-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.group-candidate-card {
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.group-candidate-card.active {
+    border-color: var(--brand, #b83227);
+    box-shadow: 0 12px 26px rgba(184, 50, 39, 0.14);
+}
+
+.group-candidate-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.group-candidate-head h3 {
+    margin: 0 0 3px;
+    font-size: 0.98rem;
+}
+
+.group-candidate-head p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.group-fair-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(184, 50, 39, 0.1);
+    color: var(--brand, #b83227);
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.group-candidate-meta {
+    margin: 8px 0 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.group-legs-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.group-candidate-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.group-poll-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.group-subtab {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--muted);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.group-subtab.active {
+    background: var(--brand, #b83227);
+    border-color: var(--brand, #b83227);
+    color: #fff;
+}
+
+.group-code-lookup {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+}
+
+.group-code-lookup input {
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.82rem;
+    width: 170px;
+}
+
+.group-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 640px) {
+    .group-form-grid {
+        grid-template-columns: 1fr;
+    }
+    .group-code-lookup {
+        margin-left: 0;
+        width: 100%;
+    }
+    .group-code-lookup input {
+        flex: 1;
+    }
+}
+
+.group-picker-block input[type="search"] {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    margin-bottom: 10px;
+}
+
+.poll-selected-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.poll-picked-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(184, 50, 39, 0.12);
+    color: var(--brand, #b83227);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.poll-picked-chip button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.poll-branch-suggestions {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+}
+
+.poll-sugg-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.poll-sugg-item.picked {
+    border-color: var(--brand, #b83227);
+    background: rgba(184, 50, 39, 0.06);
+}
+
+.poll-sugg-item strong {
+    display: block;
+    font-size: 0.86rem;
+}
+
+.poll-sugg-item small {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--muted);
+}
+
+.poll-share-row {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 16px;
+    flex-wrap: wrap;
+}
+
+.poll-share-row input {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--cream);
+    color: var(--ink);
+    font-size: 0.82rem;
+}
+
+.poll-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.poll-vote-card {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--cream);
+}
+
+@media (max-width: 520px) {
+    .poll-vote-card {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+    .poll-vote-card button {
+        grid-column: 1 / -1;
+    }
+}
+
+.poll-vote-card img {
+    width: 72px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.poll-vote-body strong {
+    display: block;
+    font-size: 0.9rem;
+}
+
+.poll-vote-body small {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+
+.poll-bar-track {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--line);
+    margin: 6px 0 4px;
+    overflow: hidden;
+}
+
+.poll-bar-track span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brand, #b83227), #f97316);
+}
+
+.poll-vote-meta {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.poll-mine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.poll-mine-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.poll-mine-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.76rem;
+}
+
 .dash-nav-btn.active::before {
     display: none;
 }

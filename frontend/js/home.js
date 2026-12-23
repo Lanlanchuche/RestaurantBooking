@@ -558,7 +558,10 @@ function renderHomeDetail(branchId) {
     </div>`;
 
     host.hidden = false;
-    host.scrollIntoView({ behavior: "smooth", block: "start" });
+    host.scrollTop = 0;
+    const cardEl = host.querySelector(".detail-card");
+    if (cardEl) cardEl.scrollTop = 0;
+    document.body.classList.add("has-modal-open");
     homeState.reviewFilter = null;
     homeState.detailReviews = null;
     void hydrateHomeDetail(branch);
@@ -569,6 +572,7 @@ function closeHomeDetail() {
     if (!host) return;
     host.hidden = true;
     host.innerHTML = "";
+    document.body.classList.remove("has-modal-open");
     homeState.selectedId = null;
     homeState.reviewFilter = null;
     homeState.detailReviews = null;
@@ -1265,6 +1269,9 @@ function bindHomeEvents() {
             }
         });
         detail.addEventListener("submit", submitHomeReview);
+        detail.addEventListener("click", (event) => {
+            if (event.target === detail) closeHomeDetail();
+        });
     }
 
     const pagination = document.getElementById("pagination");
@@ -1436,6 +1443,9 @@ async function loadHomeBranches() {
         grid.innerHTML = `
         <div class="grid-empty" style="grid-column:1/-1">Đang tải danh sách nhà hàng…</div>`;
     }
+    if (typeof setLoading === "function") {
+        setLoading(true, "Đang tải dữ liệu nhà hàng...");
+    }
     try {
         const data = await api.get("/customer/branches");
         homeState.branches = Array.isArray(data) ? data.filter((branch) => branch.is_active !== false) : [];
@@ -1443,6 +1453,10 @@ async function loadHomeBranches() {
         homeState.branches = [];
         if (typeof showToast === "function") {
             showToast(error.message || "Không tải được danh sách nhà hàng.", "danger");
+        }
+    } finally {
+        if (typeof setLoading === "function") {
+            setLoading(false);
         }
     }
 

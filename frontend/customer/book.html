@@ -61,6 +61,10 @@
                     <span class="dock-icon" aria-hidden="true">🍽️</span>
                     <span class="dock-label">Đặt bàn</span>
                 </a>
+                <a href="group.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">👥</span>
+                    <span class="dock-label">Bàn nhóm</span>
+                </a>
                 <a href="history.html" class="dash-nav-btn">
                     <span class="dock-icon" aria-hidden="true">🧾</span>
                     <span class="dock-label">Lịch sử</span>
@@ -119,58 +123,46 @@
                     </div>
                 </div>
 
-                <!-- ================= ĐỊA CHỈ (trước bản đồ) ================= -->
-                <section class="booking-card" aria-labelledby="address-heading" style="margin-bottom: 22px;">
-                    <div class="booking-card-header">
-                        <div class="booking-card-title-wrap">
-                            <span class="card-step-badge">1</span>
-                            <div>
-                                <h2 id="address-heading" class="booking-card-title">Địa chỉ giao hàng / liên hệ</h2>
-                                <p class="booking-card-subtitle">
-                                    Nhập địa chỉ hoặc lấy từ vị trí hiện tại để hệ thống gợi ý chi nhánh gần bạn nhất.
-                                </p>
-                            </div>
+                <!-- ================= THÔNG TIN LIÊN HỆ & ĐỊA CHỈ (SHOPEE STYLE) ================= -->
+                <section id="shopee-contact-card" class="shopee-contact-card" aria-label="Thông tin người đặt và địa chỉ">
+                    <div class="shopee-card-stripe" aria-hidden="true"></div>
+                    <div class="shopee-contact-summary">
+                        <div class="shopee-contact-head">
+                            <span class="shopee-contact-title">Địa chỉ &amp; Thông tin người đặt</span>
+                            <button type="button" id="btn-toggle-contact-edit" class="shopee-change-btn" aria-expanded="false">THAY ĐỔI</button>
+                        </div>
+                        <div class="shopee-contact-person">
+                            <strong id="summary-contact-name">Khách hàng</strong>
+                            <span class="shopee-contact-sep">|</span>
+                            <span id="summary-contact-phone">Chưa có SĐT</span>
+                        </div>
+                        <div id="summary-contact-address" class="shopee-contact-addr">
+                            Chưa có địa chỉ — Bấm THAY ĐỔI để nhập hoặc lấy GPS
                         </div>
                     </div>
-
-                    <div class="form-group address-field-group">
-                        <label class="bk-label">Địa chỉ</label>
-                        <div class="address-field-wrap">
-                            <textarea id="book-address" name="address" rows="3" autocomplete="street-address"
-                                placeholder="Số nhà, đường, phường/xã, tỉnh/thành"></textarea>
-                            <div class="address-actions">
-                                <button type="button" id="btn-get-location" class="btn-ghost address-btn"
-                                    title="Lấy địa chỉ từ vị trí hiện tại">📍 Lấy vị trí hiện tại</button>
-                                <button type="button" id="btn-default-address" class="btn-ghost address-btn"
-                                    title="Dùng địa chỉ mặc định">🏠 Địa chỉ mặc định</button>
+                    <div id="shopee-contact-editor" class="shopee-contact-editor" hidden>
+                        <div class="shopee-editor-grid">
+                            <div class="form-group">
+                                <label class="bk-label" for="book-cust-name">Họ và tên người đặt *</label>
+                                <input type="text" id="book-cust-name" class="branch-search-input" placeholder="Nguyễn Văn A" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="bk-label" for="book-cust-phone">Số điện thoại liên hệ *</label>
+                                <input type="tel" id="book-cust-phone" class="branch-search-input" placeholder="0901 234 567" required>
                             </div>
                         </div>
-                        <p class="field-hint">Bạn có thể tự điền hoặc dùng nút bên để lấy vị trí nhanh.</p>
-                    </div>
-                </section>
-
-                <!-- ================= #4 HẸN NHAU Ở GIỮA ================= -->
-                <section class="booking-card midpoint-card" id="group-midpoint-section" aria-labelledby="midpoint-heading">
-                    <div class="booking-card-header" style="justify-content:space-between;">
-                        <div class="booking-card-title-wrap">
-                            <span class="card-step-badge" aria-hidden="true">🤝</span>
-                            <div>
-                                <h2 id="midpoint-heading" class="booking-card-title">Hẹn nhau ở giữa (Đi theo nhóm)</h2>
-                            </div>
+                        <div class="form-group" style="margin-top:10px;">
+                            <label class="bk-label" for="book-address">Địa chỉ của bạn (để tìm quán gần nhất &amp; chỉ đường)</label>
+                            <textarea id="book-address" name="address" rows="2" autocomplete="street-address" class="branch-search-input"
+                                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"></textarea>
                         </div>
-                        <button type="button" id="btn-toggle-midpoint" class="btn-ghost" style="font-size:0.86rem;">Mở công cụ nhóm</button>
-                    </div>
-                    <div id="midpoint-body" hidden style="margin-top:14px;">
-                        <div id="midpoint-members" class="midpoint-members-list"></div>
-                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                            <button type="button" id="btn-add-member" class="btn-mini-outline">+ Thêm thành viên</button>
-                            <select id="midpoint-mode" class="pro-select">
-                                <option value="min_max">⚖️ Công bằng nhất (Min-Max chênh lệch)</option>
-                                <option value="min_total">🛣 Tổng quãng đường ngắn nhất</option>
-                            </select>
-                            <button type="button" id="btn-find-midpoint" class="btn-primary" style="margin-left:auto;">Tìm điểm hẹn tối ưu</button>
+                        <div class="shopee-editor-actions">
+                            <button type="button" id="btn-get-location" class="btn-ghost address-btn"
+                                title="Lấy địa chỉ từ vị trí hiện tại">Lấy vị trí hiện tại</button>
+                            <button type="button" id="btn-default-address" class="btn-ghost address-btn"
+                                title="Dùng địa chỉ mặc định">Địa chỉ mặc định</button>
+                            <button type="button" id="btn-done-contact-edit" class="btn-primary btn-done-contact" style="padding:9px 18px;font-size:0.86rem;">Xong</button>
                         </div>
-                        <div id="midpoint-results" class="midpoint-results-grid" hidden></div>
                     </div>
                 </section>
 
@@ -359,8 +351,15 @@
                     <!-- #1 SƠ ĐỒ CHỌN BÀN SVG THỜI GIAN THỰC -->
                     <div id="floor-plan-box" class="feature-subpanel">
                         <div class="feature-subpanel-head">
-                            <h3 class="feature-subpanel-title">🪑 Chọn bàn trên sơ đồ trực quan (SVG)</h3>
-                            <span id="fp-ws-badge" class="ws-live-dot">Đồng bộ thời gian thực</span>
+                            <h3 class="feature-subpanel-title">Chọn bàn trên sơ đồ trực quan</h3>
+                            <div class="fp-toolbar-right">
+                                <div class="fp-zoom-controls" aria-label="Thu phóng sơ đồ bàn">
+                                    <button type="button" id="fp-zoom-out" class="fp-zoom-btn" aria-label="Thu nhỏ">-</button>
+                                    <span id="fp-zoom-label" class="fp-zoom-label">100%</span>
+                                    <button type="button" id="fp-zoom-in" class="fp-zoom-btn" aria-label="Phóng to">+</button>
+                                </div>
+                                <span id="fp-ws-badge" class="ws-live-dot">Đồng bộ trực tiếp</span>
+                            </div>
                         </div>
                         <div class="floor-plan-legend">
                             <span class="fp-leg-item"><span class="fp-leg-swatch" style="background:#edf7ed;border-color:#2e7d32;"></span> Bàn trống</span>
@@ -373,20 +372,10 @@
                         </div>
                     </div>
 
-                    <!-- #3 ĐẶT MÓN TRƯỚC + YÊU CẦU + VIETQR ĐẶT CỌC -->
-                    <div id="preorder-menu-box" class="feature-subpanel">
-                        <div class="feature-subpanel-head">
-                            <h3 class="feature-subpanel-title">🍲 Đặt trước món signature (Tuỳ chọn)</h3>
-                            <span id="preorder-subtotal-badge" style="font-size:0.84rem;font-weight:700;color:var(--brand-deep);">0đ</span>
-                        </div>
-                        <div id="preorder-menu-grid" class="preorder-menu-grid">
-                            <p style="font-size:0.85rem;color:var(--muted);">Chọn chi nhánh để xem thực đơn gợi ý…</p>
-                        </div>
-                        <div id="vietqr-deposit-box" class="vietqr-box" hidden></div>
-                        <div class="form-group" style="margin-top:12px;">
-                            <label for="book-special-req" class="bk-label">Ghi chú / yêu cầu đặc biệt</label>
-                            <input type="text" id="book-special-req" class="branch-search-input" placeholder="VD: Bàn yên tĩnh, có ghế trẻ em, trang trí sinh nhật...">
-                        </div>
+                    <!-- Ghi chú yêu cầu đặc biệt -->
+                    <div class="form-group" style="margin-top:16px;">
+                        <label for="book-special-req" class="bk-label">Ghi chú / yêu cầu đặc biệt (tuỳ chọn)</label>
+                        <input type="text" id="book-special-req" class="branch-search-input" placeholder="VD: Bàn yên tĩnh, có ghế trẻ em, trang trí sinh nhật...">
                     </div>
 
                     <!-- #9 MÃ GIẢM GIÁ & ĐIỂM THÀNH VIÊN -->
@@ -403,20 +392,6 @@
                         </div>
                         <p id="voucher-status-msg" class="field-hint" style="margin-top:8px;"></p>
                         <div id="booking-price-summary" class="booking-price-summary" hidden></div>
-                    </div>
-
-                    <!-- Thông tin liên hệ -->
-                    <div class="booking-inputs-row">
-                        <div class="form-group">
-                            <label class="bk-label">Họ và tên</label>
-                            <input type="text" id="book-cust-name" class="branch-search-input"
-                                placeholder="Nguyễn Văn A" required>
-                        </div>
-                        <div class="form-group">
-                            <label class="bk-label">Số điện thoại</label>
-                            <input type="tel" id="book-cust-phone" class="branch-search-input"
-                                placeholder="0901 234 567" required>
-                        </div>
                     </div>
 
                     <!-- Chi nhánh đã chọn (hiển thị từ bản đồ) -->
@@ -520,11 +495,11 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
     <!-- Core JS -->
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js?v=2"></script>
+    <script src="../js/api.js?v=3"></script>
     <script src="../js/motion.js"></script>
     <script src="../js/qr-mini.js?v=3"></script>
-    <script src="../js/book.js?v=10"></script>
-    <script src="../js/features-book.js?v=1"></script>
+    <script src="../js/book.js?v=11"></script>
+    <script src="../js/features-book.js?v=2"></script>
     <script src="../js/theme.js"></script>
 </body>
 

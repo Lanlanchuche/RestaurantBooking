@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bàn Nhóm — TableReserve</title>
+    <meta name="description" content="Tìm điểm hẹn công bằng nhất cho nhóm bạn và tạo link bình chọn quán ăn nhanh chóng.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/modern.css?v=3">
+    <link rel="stylesheet" href="../css/features.css?v=7">
+</head>
+
+<body class="app-body">
+    <div class="app-shell">
+        <header class="dash-header">
+            <div class="dash-identity">
+                <div id="dash-avatar" class="dash-avatar" aria-hidden="true">?</div>
+                <div class="dash-identity-text">
+                    <p class="dash-greet">Xin chào</p>
+                    <h1 id="dash-user-name">Khách</h1>
+                </div>
+            </div>
+            <button type="button" id="btn-logout" class="btn-ghost dash-logout">Đăng xuất</button>
+            <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">🌙</button>
+        </header>
+
+        <div class="dash-layout">
+            <aside class="dash-sidebar" aria-label="Menu tài khoản">
+                <a href="home.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">🏠</span>
+                    <span class="dock-label">Trang chủ</span>
+                </a>
+                <a href="book.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">🍽️</span>
+                    <span class="dock-label">Đặt bàn</span>
+                </a>
+                <a href="group.html" class="dash-nav-btn active" aria-current="page">
+                    <span class="dock-icon" aria-hidden="true">👥</span>
+                    <span class="dock-label">Bàn nhóm</span>
+                </a>
+                <a href="history.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">🧾</span>
+                    <span class="dock-label">Lịch sử</span>
+                </a>
+                <a href="dashboard.html" class="dash-nav-btn">
+                    <span class="dock-icon" aria-hidden="true">👤</span>
+                    <span class="dock-label">Tài khoản</span>
+                </a>
+            </aside>
+
+            <main class="dash-main">
+                <div class="booking-hero-header" style="text-align:left; margin-bottom:20px;">
+                    <h1 class="booking-hero-title">Bàn Nhóm &amp; Hẹn Hò</h1>
+                    <p class="booking-hero-desc" style="margin:0;">
+                        Tìm quán ở giữa công bằng nhất cho cả hội và tạo link bình chọn để chốt kèo nhanh chóng.
+                    </p>
+                </div>
+
+                <!-- Thanh chuyển 2 công cụ nhóm -->
+                <div class="group-tabs-bar" role="tablist" aria-label="Công cụ bàn nhóm">
+                    <button type="button" class="group-tab-btn active" data-group-tab="midpoint" role="tab" aria-selected="true">
+                        Hẹn nhau ở giữa
+                    </button>
+                    <button type="button" class="group-tab-btn" data-group-tab="poll" role="tab" aria-selected="false">
+                        Bình chọn nhóm bạn
+                    </button>
+                </div>
+
+                <!-- Panel 1: Hẹn nhau ở giữa -->
+                <section id="group-panel-midpoint" class="group-panel" aria-label="Tìm điểm hẹn công bằng">
+                    <div class="group-midpoint-grid">
+                        <div class="group-card">
+                            <div class="group-card-head">
+                                <h2>Vị trí các thành viên</h2>
+                                <button type="button" id="btn-group-add-member" class="btn-mini-outline">+ Thêm bạn</button>
+                            </div>
+                            <p class="group-card-sub">Chọn khu vực có sẵn, nhập địa chỉ hoặc bấm GPS cho từng thành viên.</p>
+                            <div id="group-members-list" class="group-members-list"></div>
+
+                            <div class="group-midpoint-actions">
+                                <select id="group-midpoint-mode" class="pro-select" aria-label="Tiêu chí tối ưu">
+                                    <option value="min_max">Ưu tiên mọi người đi đều nhau nhất</option>
+                                    <option value="min_sum">Ưu tiên tổng quãng đường ngắn nhất</option>
+                                </select>
+                                <button type="button" id="btn-group-find-midpoint" class="btn-primary">
+                                    Tìm quán ở giữa
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="group-card group-map-card">
+                            <div class="group-card-head">
+                                <h2>Bản đồ lộ trình hội tụ</h2>
+                                <span id="group-map-status" class="group-status-note">Nhập vị trí rồi bấm Tìm quán</span>
+                            </div>
+                            <div id="group-midpoint-map" class="group-midpoint-map" aria-label="Bản đồ điểm hẹn nhóm"></div>
+                        </div>
+                    </div>
+
+                    <div id="group-midpoint-results" class="group-midpoint-results" hidden></div>
+                </section>
+
+                <!-- Panel 2: Bình chọn nhóm bạn -->
+                <section id="group-panel-poll" class="group-panel" hidden aria-label="Bình chọn quán ăn nhóm bạn">
+                    <div class="group-poll-nav">
+                        <button type="button" class="group-subtab active" data-poll-subtab="create">Tạo bình chọn mới</button>
+                        <button type="button" class="group-subtab" data-poll-subtab="mine">Cuộc bình chọn của tôi</button>
+                        <div class="group-code-lookup">
+                            <input type="text" id="poll-lookup-code" placeholder="Nhập mã bình chọn...">
+                            <button type="button" id="btn-poll-lookup" class="btn-mini-outline">Mở</button>
+                        </div>
+                    </div>
+
+                    <!-- Tạo bình chọn -->
+                    <div id="poll-view-create" class="group-card">
+                        <h2 style="margin-top:0;">Tạo link bình chọn cho hội bạn</h2>
+                        <div class="group-form-grid">
+                            <div class="form-group">
+                                <label for="poll-title-input">Tên kèo ăn uống</label>
+                                <input id="poll-title-input" type="text" placeholder="VD: Tối thứ 6 ăn gì anh em?">
+                            </div>
+                            <div class="form-group">
+                                <label for="poll-creator-input">Người tạo</label>
+                                <input id="poll-creator-input" type="text" placeholder="Tên của bạn">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="poll-note-input">Ghi chú thời gian / ngân sách (tuỳ chọn)</label>
+                            <input id="poll-note-input" type="text" placeholder="VD: 19:00 thứ 6 · khoảng 250k/người">
+                        </div>
+
+                        <div class="group-picker-block">
+                            <div class="group-card-head" style="margin-bottom:8px;">
+                                <label for="poll-branch-search" style="font-weight:700;margin:0;">
+                                    Chọn quán đưa vào bình chọn (<span id="poll-selected-count">0</span>/6)
+                                </label>
+                                <span style="font-size:0.78rem;color:var(--muted);">Tối thiểu 2 quán</span>
+                            </div>
+                            <div id="poll-selected-chips" class="poll-selected-chips"></div>
+                            <input id="poll-branch-search" type="search" placeholder="Tìm tên nhà hàng hoặc đường phố tại Hà Nội...">
+                            <div id="poll-branch-suggestions" class="poll-branch-suggestions"></div>
+                        </div>
+
+                        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;">
+                            <button type="button" id="btn-create-poll" class="btn-primary">Tạo link bình chọn</button>
+                        </div>
+                    </div>
+
+                    <!-- Danh sách poll của tôi -->
+                    <div id="poll-view-mine" class="group-card" hidden>
+                        <h2 style="margin-top:0;">Các cuộc bình chọn gần đây</h2>
+                        <div id="poll-mine-list" class="poll-mine-list"></div>
+                    </div>
+
+                    <!-- Kết quả / Vote trực tiếp -->
+                    <div id="poll-view-vote" class="group-card" hidden></div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <div id="toast-host"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/api.js?v=3"></script>
+    <script src="../js/group.js?v=1"></script>
+    <script src="../js/theme.js"></script>
+</body>
+
+</html>

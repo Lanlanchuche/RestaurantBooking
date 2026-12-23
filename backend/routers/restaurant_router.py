@@ -5,14 +5,20 @@ Các API RESTful dành cho RESTAURANT_OWNER quản lý hồ sơ nhà hàng, chi 
 và xử lý các yêu cầu đặt bàn (xác nhận/từ chối).
 """
 
+import os
+import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.dependencies import get_current_restaurant_owner
 from backend import models, schemas
 from backend.services import reservation_service
+from backend.services.email_service import email_service
 
 router = APIRouter(prefix="/api/restaurant", tags=["Restaurant"])
 
@@ -450,3 +456,136 @@ async def reject_res(
         db, reservation_id, data.rejection_reason.strip()
     )
     return _build_reservation_dict(reservation)
+
+
+class EmailConfigUpdate(BaseModel):
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    owner_notification_email: Optional[str] = None
+
+
+class EmailTestRequest(BaseModel):
+    target_email: Optional[str] = None
+
+
+def _upsert_env_keys(updates: Dict[str, str]) -> None:
+    """Cập nhật an toàn các khóa cấu hình trong file .env mà không làm mất DATABASE_URL."""
+    env_path = Path(".env")
+    lines: List[str] = []
+    if env_path.exists():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+
+    remaining = dict(updates)
+    new_lines: List[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if "=" in stripped and not stripped.startswith("#"):
+            key = stripped.split("=", 1)[0].strip()
+            if key in remaining:
+                new_lines.append(f"{key}={remaining.pop(key)}")
+                continue
+        new_lines.append(line)
+
+    for key, val in remaining.items():
+        new_lines.append(f"{key}={val}")
+
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    load_dotenv(override=True)
+
+
+@router.get("/me/email-config")
+async def get_owner_email_config(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_restaurant_owner),
+):
+    """Lấy trạng thái cấu hình gửi email Gmail hiện tại của hệ thống & nhà hàng."""
+    status_data = email_service.get_email_status()
+    restaurant = (
+        db.query(models.Restaurant)
+        .filter(models.Restaurant.owner_id == current_user.id)
+        .first()
+    )
+    contact_email = ""
+    if restaurant and restaurant.description:
+        match = re.search(
+            r"Email\s*liên\s*hệ\s*:\s*([^\s,;]+@[^\s,;]+)",
+            restaurant.description,
+            flags=re.IGNORECASE,
+        )
+        if match:
+            contact_email = match.group(1).strip()
+
+    return {
+        **status_data,
+        "restaurant_contact_email": contact_email or current_user.email,
+    }
+
+
+@router.post("/me/email-config")
+async def save_owner_email_config(
+    payload: EmailConfigUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_restaurant_owner),
+):
+    """Lưu cấu hình Gmail SMTP vào .env (bảo toàn DATABASE_URL) và cập nhật email liên hệ nhà hàng."""
+    updates: Dict[str, str] = {
+        "EMAIL_PROVIDER": "auto",
+        "SMTP_HOST": (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip(),
+        "SMTP_PORT": (os.getenv("SMTP_PORT") or "587").strip(),
+    }
+
+    if payload.smtp_user is not None:
+        smtp_user = payload.smtp_user.strip()
+        if smtp_user and "@" not in smtp_user:
+            raise HTTPException(status_code=400, detail="Địa chỉ Gmail gửi đi không hợp lệ.")
+        updates["SMTP_USER"] = smtp_user
+        os.environ["SMTP_USER"] = smtp_user
+
+    if payload.smtp_password is not None and payload.smtp_password.strip():
+        clean_pw = "".join(payload.smtp_password.split())
+        updates["SMTP_PASSWORD"] = clean_pw
+        os.environ["SMTP_PASSWORD"] = clean_pw
+
+    if payload.owner_notification_email is not None:
+        owner_email = payload.owner_notification_email.strip()
+        if owner_email and "@" not in owner_email:
+            raise HTTPException(status_code=400, detail="Email nhận thông báo quản lý không hợp lệ.")
+        updates["OWNER_NOTIFICATION_EMAIL"] = owner_email
+        os.environ["OWNER_NOTIFICATION_EMAIL"] = owner_email
+
+        restaurant = (
+            db.query(models.Restaurant)
+            .filter(models.Restaurant.owner_id == current_user.id)
+            .first()
+        )
+        if restaurant and owner_email:
+            desc = restaurant.description or ""
+            if re.search(r"Email\s*liên\s*hệ\s*:", desc, flags=re.IGNORECASE):
+                restaurant.description = re.sub(
+                    r"(Email\s*liên\s*hệ\s*:\s*)[^\s,;]+",
+                    rf"\g<1>{owner_email}",
+                    desc,
+                    flags=re.IGNORECASE,
+                )
+            else:
+                restaurant.description = (desc + f"\nEmail liên hệ: {owner_email}").strip()
+            db.commit()
+
+    _upsert_env_keys(updates)
+    return {
+        "detail": "Đã lưu cấu hình Gmail thành công.",
+        **email_service.get_email_status(),
+    }
+
+
+@router.post("/me/email-test")
+async def test_owner_email(
+    payload: EmailTestRequest,
+    current_user: models.User = Depends(get_current_restaurant_owner),
+):
+    """Gửi email kiểm tra ngay lập tức để xác thực Gmail App Password hoạt động."""
+    target = (payload.target_email or "").strip() or os.getenv("OWNER_NOTIFICATION_EMAIL") or os.getenv("SMTP_USER") or current_user.email
+    try:
+        return await email_service.send_test_notification(target)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

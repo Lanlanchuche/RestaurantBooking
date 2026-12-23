@@ -32,24 +32,24 @@ def _norm(text: str) -> str:
 
 _FLOOR_LAYOUT_SLOTS: list[dict[str, Any]] = [
     # Hàng 1: Cạnh cửa sổ (5 bàn)
-    {"table_number": 1, "label": "Bàn 01", "zone": "Cạnh cửa sổ", "seats": 2, "x": 85, "y": 78, "shape": "round"},
-    {"table_number": 2, "label": "Bàn 02", "zone": "Cạnh cửa sổ", "seats": 2, "x": 205, "y": 78, "shape": "round"},
-    {"table_number": 3, "label": "Bàn 03", "zone": "Cạnh cửa sổ", "seats": 4, "x": 335, "y": 78, "shape": "rect"},
-    {"table_number": 4, "label": "Bàn 04", "zone": "Cạnh cửa sổ", "seats": 4, "x": 465, "y": 78, "shape": "rect"},
-    {"table_number": 5, "label": "Bàn 05", "zone": "Cạnh cửa sổ", "seats": 2, "x": 590, "y": 78, "shape": "round"},
+    {"table_number": 1, "label": "Bàn 01", "zone": "Cạnh cửa sổ", "seats": 2, "x": 90, "y": 86, "shape": "round"},
+    {"table_number": 2, "label": "Bàn 02", "zone": "Cạnh cửa sổ", "seats": 2, "x": 220, "y": 86, "shape": "round"},
+    {"table_number": 3, "label": "Bàn 03", "zone": "Cạnh cửa sổ", "seats": 4, "x": 360, "y": 86, "shape": "rect"},
+    {"table_number": 4, "label": "Bàn 04", "zone": "Cạnh cửa sổ", "seats": 4, "x": 500, "y": 86, "shape": "rect"},
+    {"table_number": 5, "label": "Bàn 05", "zone": "Cạnh cửa sổ", "seats": 2, "x": 638, "y": 86, "shape": "round"},
     # Hàng 2 & 3: Sảnh chính (6 bàn)
-    {"table_number": 6, "label": "Bàn 06", "zone": "Sảnh chính", "seats": 4, "x": 115, "y": 182, "shape": "rect"},
-    {"table_number": 7, "label": "Bàn 07", "zone": "Sảnh chính", "seats": 4, "x": 270, "y": 182, "shape": "rect"},
-    {"table_number": 8, "label": "Bàn 08", "zone": "Sảnh chính", "seats": 6, "x": 430, "y": 182, "shape": "rect"},
-    {"table_number": 9, "label": "Bàn 09", "zone": "Sảnh chính", "seats": 4, "x": 115, "y": 266, "shape": "rect"},
-    {"table_number": 10, "label": "Bàn 10", "zone": "Sảnh chính", "seats": 6, "x": 270, "y": 266, "shape": "rect"},
-    {"table_number": 11, "label": "Bàn 11", "zone": "Sảnh chính", "seats": 8, "x": 430, "y": 266, "shape": "rect"},
+    {"table_number": 6, "label": "Bàn 06", "zone": "Sảnh chính", "seats": 4, "x": 118, "y": 200, "shape": "rect"},
+    {"table_number": 7, "label": "Bàn 07", "zone": "Sảnh chính", "seats": 4, "x": 284, "y": 200, "shape": "rect"},
+    {"table_number": 8, "label": "Bàn 08", "zone": "Sảnh chính", "seats": 6, "x": 450, "y": 200, "shape": "rect"},
+    {"table_number": 9, "label": "Bàn 09", "zone": "Sảnh chính", "seats": 4, "x": 118, "y": 286, "shape": "rect"},
+    {"table_number": 10, "label": "Bàn 10", "zone": "Sảnh chính", "seats": 6, "x": 284, "y": 286, "shape": "rect"},
+    {"table_number": 11, "label": "Bàn 11", "zone": "Sảnh chính", "seats": 8, "x": 450, "y": 286, "shape": "rect"},
     # Khu VIP & Ban công (5 bàn)
-    {"table_number": 12, "label": "VIP 12", "zone": "Phòng VIP / Ban công", "seats": 6, "x": 580, "y": 176, "shape": "vip"},
-    {"table_number": 13, "label": "VIP 13", "zone": "Phòng VIP / Ban công", "seats": 8, "x": 580, "y": 244, "shape": "vip"},
-    {"table_number": 14, "label": "VIP 14", "zone": "Phòng VIP / Ban công", "seats": 10, "x": 160, "y": 336, "shape": "vip"},
-    {"table_number": 15, "label": "Ban công 15", "zone": "Phòng VIP / Ban công", "seats": 6, "x": 355, "y": 336, "shape": "vip"},
-    {"table_number": 16, "label": "Tiệc 16", "zone": "Phòng VIP / Ban công", "seats": 12, "x": 545, "y": 336, "shape": "vip"},
+    {"table_number": 12, "label": "VIP 12", "zone": "Phòng VIP / Ban công", "seats": 6, "x": 638, "y": 200, "shape": "vip"},
+    {"table_number": 13, "label": "VIP 13", "zone": "Phòng VIP / Ban công", "seats": 8, "x": 638, "y": 286, "shape": "vip"},
+    {"table_number": 14, "label": "VIP 14", "zone": "Phòng VIP / Ban công", "seats": 10, "x": 168, "y": 414, "shape": "vip"},
+    {"table_number": 15, "label": "Ban công 15", "zone": "Phòng VIP / Ban công", "seats": 6, "x": 380, "y": 414, "shape": "vip"},
+    {"table_number": 16, "label": "Tiệc 16", "zone": "Phòng VIP / Ban công", "seats": 12, "x": 592, "y": 414, "shape": "vip"},
 ]
 
 
@@ -123,7 +123,7 @@ def build_branch_floor_plan(
         "branch_name": branch.name,
         "total_tables": total_tables,
         "available_tables": available_tables,
-        "canvas": {"width": 680, "height": 380},
+        "canvas": {"width": 760, "height": 470},
         "zones": ["Cạnh cửa sổ", "Sảnh chính", "Phòng VIP / Ban công"],
         "tables": tables_out,
     }
@@ -314,7 +314,7 @@ def build_vietqr_url(deposit_amount: int, memo: str) -> str | None:
 VOUCHERS: list[dict[str, Any]] = [
     {
         "code": "DINNER15",
-        "title": "Giảm 15% món đặt trước",
+        "title": "Ưu đãi 15% đặt bàn sớm",
         "description": "Áp dụng cho khung giờ nhận bàn trước 18:00 (tối đa 150.000đ, hoặc ưu đãi 45.000đ hóa đơn tại quán).",
         "badge": "Trước 18:00",
         "min_guests": 1,

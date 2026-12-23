@@ -145,7 +145,7 @@ function updateMainMapMarkers() {
                         <span>Tổng: <strong>${escHtml(b.total_tables)}</strong></span>
                     </div>
                     <div style="display:flex; gap:6px;">
-                        <button type="button" onclick="window.editBranchById(${b.id})" style="flex:1; padding:4px 8px; background:#7c2d2d; color:#fff; border:none; border-radius:4px; font-size:0.78rem; cursor:pointer; font-weight:700;">✏ Sửa</button>
+                        <button type="button" onclick="window.editBranchById(${b.id})" style="flex:1; padding:6px 10px; background:#b83227; color:#fff; border:none; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:700;">Sửa</button>
                     </div>
                 </div>
             `;

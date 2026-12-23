@@ -96,8 +96,10 @@
                     <div class="form-group">
                         <label for="password">Mật khẩu <span class="required-mark">*</span></label>
                         <div class="password-field">
-                            <input id="password" name="password" type="password" autocomplete="new-password" required placeholder="Tối thiểu 6 ký tự" minlength="6">
-                            <button type="button" id="btn-toggle-password" class="btn-text" aria-pressed="false">Hiện</button>
+                            <input id="password" name="password" type="password" autocomplete="new-password" required placeholder="Tối thiểu 6 ký tự, có ít nhất 1 chữ cái" minlength="6">
+                                                        <button type="button" id="btn-toggle-password" class="btn-text" aria-pressed="false">Hiện</button>
+                        </div>
+                        <small class="field-hint">Mật khẩu tối thiểu 6 ký tự và phải chứa ít nhất 1 chữ cái.</small>
                         </div>
                     </div>
 

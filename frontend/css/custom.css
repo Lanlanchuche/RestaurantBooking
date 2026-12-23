@@ -1660,27 +1660,96 @@
 }
 
 /* --------------------------------------------------------------------------
-   Owner Portal Polish — Clean Typography, Single-line Controls & Tables
+   Owner Portal Polish — Bottom Dock, Clean Typography & Responsive Buttons
    -------------------------------------------------------------------------- */
 .restaurant-shell {
     max-width: 1360px;
-    padding: 18px 24px 44px;
+    padding: 18px 24px 116px;
     gap: 18px;
 }
 
 .restaurant-nav-bar {
-    padding: 8px 12px;
-    border-radius: 16px;
+    position: fixed;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 900;
+    width: max-content;
+    max-width: calc(100vw - 20px);
+    padding: 6px 8px;
+    margin: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.36);
+}
+
+[data-theme="dark"] .restaurant-nav-bar {
+    background: rgba(18, 27, 23, 0.92);
+    border-color: rgba(255, 255, 255, 0.12);
 }
 
 .restaurant-nav-items {
-    gap: 6px;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
 }
 
-.nav-item-link {
-    padding: 8px 16px;
-    font-size: 0.88rem;
+.restaurant-nav-bar .nav-item-link,
+.restaurant-nav-bar .nav-item-btn {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1;
     white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.restaurant-nav-bar .nav-item-link:hover,
+.restaurant-nav-bar .nav-item-btn:hover {
+    background: rgba(184, 50, 39, 0.08);
+    color: var(--brand, #b83227);
+    transform: translateY(-1px);
+}
+
+.restaurant-nav-bar .nav-item-link.active {
+    background: var(--brand, #b83227);
+    color: #fff;
+    box-shadow: 0 8px 18px -8px rgba(184, 50, 39, 0.65);
+}
+
+@media (max-width: 520px) {
+    .restaurant-shell {
+        padding: 14px 12px 104px;
+    }
+
+    .restaurant-nav-bar {
+        padding: 5px 6px;
+        max-width: calc(100vw - 12px);
+    }
+
+    .restaurant-nav-bar .nav-item-link,
+    .restaurant-nav-bar .nav-item-btn {
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 0.78rem;
+    }
 }
 
 .restaurant-hero-bar {
@@ -1699,25 +1768,69 @@
 }
 
 .restaurant-hero-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     flex-shrink: 0;
 }
 
-.owner-btn {
+.owner-btn,
+.restaurant-shell .modal-foot .btn-ghost,
+.restaurant-shell .modal-foot .btn-primary,
+.restaurant-shell .modal-foot .btn-danger,
+.restaurant-shell .modal-foot .btn-action,
+.restaurant-shell .dash-logout {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    height: 38px;
+    min-height: 40px;
+    height: auto;
     padding: 0 16px;
     border-radius: 10px;
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.86rem;
     font-weight: 700;
+    line-height: 1;
     white-space: nowrap;
+    box-sizing: border-box;
     cursor: pointer;
     border: 1px solid transparent;
     transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.restaurant-shell .modal-foot {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+    .restaurant-hero-bar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .restaurant-hero-actions {
+        width: 100%;
+    }
+
+    .restaurant-hero-actions .owner-btn {
+        flex: 1 1 auto;
+        min-width: 120px;
+    }
+
+    .qr-scanner-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .qr-scanner-actions .owner-btn {
+        width: 100%;
+    }
+
+    .res-actions-cell {
+        flex-wrap: wrap;
+    }
 }
 
 .owner-btn-primary {

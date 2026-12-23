@@ -12,8 +12,8 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/custom.css?v=2">
-    <link rel="stylesheet" href="../css/modern.css">
+    <link rel="stylesheet" href="../css/modern.css?v=3">
+    <link rel="stylesheet" href="../css/custom.css?v=4">
 </head>
 
 <body class="app-body">
@@ -32,7 +32,7 @@
             <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">◐</button>
         </header>
 
-        <!-- Thanh Navigation chính -->
+        <!-- Thanh điều hướng dock dưới cùng -->
         <nav class="restaurant-nav-bar" aria-label="Thanh điều hướng">
             <div class="restaurant-nav-items">
                 <a href="../index.html" class="nav-item-link" title="Về trang chủ TableReserve">
@@ -42,7 +42,10 @@
                     <span class="nav-item-text">Đơn đặt bàn</span>
                 </a>
                 <a href="branches.html" class="nav-item-link active" aria-current="page">
-                    <span class="nav-item-text">Quản lý chi nhánh</span>
+                    <span class="nav-item-text">Chi nhánh</span>
+                </a>
+                <a href="dashboard.html?open_qr=1" class="nav-item-link" title="Mở quét mã QR Check-in">
+                    <span class="nav-item-text">Quét QR</span>
                 </a>
             </div>
         </nav>
@@ -62,7 +65,7 @@
                         <span>Tải lại</span>
                     </button>
                     <button type="button" id="btn-open-create-branch" class="owner-btn owner-btn-primary">
-                        <span>+ Thêm chi nhánh</span>
+                        <span>Thêm chi nhánh</span>
                     </button>
                 </div>
             </section>
@@ -182,8 +185,8 @@
                         <label for="branch-address-input">Địa chỉ chi nhánh <span class="required-mark">*</span></label>
                         <div style="display:flex; gap:8px;">
                             <input type="text" id="branch-address-input" required placeholder="Số nhà, đường, phường/xã, quận/huyện, TP...">
-                            <button type="button" id="btn-geocode-address" class="btn-ghost" style="border:1px solid var(--line); white-space:nowrap; padding:0 14px; font-size:0.85rem;" title="Tìm kiếm tọa độ từ địa chỉ đã nhập">
-                                📍 Định vị địa chỉ
+                            <button type="button" id="btn-geocode-address" class="owner-btn owner-btn-outline" title="Tìm kiếm tọa độ từ địa chỉ đã nhập">
+                                Định vị địa chỉ
                             </button>
                         </div>
                         <small class="field-hint">Nhập địa chỉ rồi bấm "Định vị địa chỉ" để tự động ghim vị trí trên bản đồ.</small>
@@ -219,8 +222,8 @@
                         <div class="coord-picker-head">
                             <span>📍 CHỌN TỌA ĐỘ VỊ TRÍ TRÊN BẢN ĐỒ</span>
                             <div style="display:flex; gap:8px;">
-                                <button type="button" id="btn-picker-gps" class="btn-ghost" style="padding:2px 8px; font-size:0.78rem;">
-                                    📡 Dùng GPS hiện tại
+                                <button type="button" id="btn-picker-gps" class="owner-btn owner-btn-subtle">
+                                    Dùng GPS hiện tại
                                 </button>
                             </div>
                         </div>
@@ -248,8 +251,8 @@
 
                 <div class="modal-foot">
                     <button type="button" class="btn-ghost" data-close-modal="modal-branch-form">Huỷ</button>
-                    <button type="submit" id="btn-save-branch" class="btn-primary" style="padding:10px 24px;">
-                        💾 Lưu Chi Nhánh
+                    <button type="submit" id="btn-save-branch" class="owner-btn owner-btn-primary">
+                        Lưu chi nhánh
                     </button>
                 </div>
             </form>
@@ -273,8 +276,8 @@
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn-ghost" data-close-modal="modal-delete-branch">Huỷ bỏ</button>
-                <button type="button" id="btn-confirm-delete-branch" class="btn-danger" style="padding:10px 20px;">
-                    ✕ Xác Nhận Xóa
+                <button type="button" id="btn-confirm-delete-branch" class="btn-danger">
+                    Xác nhận xóa
                 </button>
             </div>
         </div>
@@ -284,8 +287,8 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <!-- Core JS -->
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js?v=2"></script>
-    <script src="../js/branches.js?v=2"></script>
+    <script src="../js/api.js?v=3"></script>
+    <script src="../js/branches.js?v=3"></script>
     <script src="../js/theme.js"></script>
 </body>
 

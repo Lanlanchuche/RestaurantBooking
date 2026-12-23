@@ -154,40 +154,132 @@
                 </div>
             </section>
 
-            <!-- VOUCHER -->
-            <section class="promo-rail" aria-label="Khuyến mãi hôm nay">
-                <article class="promo-card" data-voucher="DINNER15" tabindex="0" role="button">
-                    <div class="promo-emoji" aria-hidden="true">🎁</div>
+            <!-- VOUCHER — Carousel dọc thẳng kết hợp ảnh thật nhà hàng -->
+            <section class="promo-showcase" aria-label="Ưu đãi nổi bật từ nhà hàng">
+                <div class="promo-showcase-head">
                     <div>
-                        <strong>Giảm 15% món đặt trước</strong>
-                        <span>Áp dụng khi đặt bàn trước 18:00</span>
-                        <span class="promo-code-chip">Mã: DINNER15 · Lấy mã</span>
+                        <h2 class="promo-showcase-title">Ưu đãi ẩm thực độc quyền</h2>
+                        <p class="promo-showcase-sub">Chạm thẻ để lưu mã ưu đãi, tự động áp dụng khi đặt bàn</p>
                     </div>
-                </article>
-                <article class="promo-card" data-voucher="DESSERT4" tabindex="0" role="button">
-                    <div class="promo-emoji" aria-hidden="true">🍰</div>
-                    <div>
-                        <strong>Tặng tráng miệng</strong>
-                        <span>Cho bàn từ 4 khách trở lên</span>
-                        <span class="promo-code-chip">Mã: DESSERT4 · Lấy mã</span>
+                    <div class="promo-carousel-nav">
+                        <button type="button" id="promo-prev" class="promo-nav-btn" aria-label="Trượt sang trái">‹</button>
+                        <button type="button" id="promo-next" class="promo-nav-btn" aria-label="Trượt sang phải">›</button>
                     </div>
-                </article>
-                <article class="promo-card" data-voucher="HAPPYHOUR" tabindex="0" role="button">
-                    <div class="promo-emoji" aria-hidden="true">⏰</div>
-                    <div>
-                        <strong>Happy Hour 17–19h</strong>
-                        <span>Đồ uống 1+1 tại quầy bar</span>
-                        <span class="promo-code-chip">Mã: HAPPYHOUR · Lấy mã</span>
-                    </div>
-                </article>
-                <article class="promo-card" data-voucher="PARTYFREE" tabindex="0" role="button">
-                    <div class="promo-emoji" aria-hidden="true">🎂</div>
-                    <div>
-                        <strong>Miễn phí giữ bàn tiệc</strong>
-                        <span>Trang trí bàn sinh nhật (nhóm 6+)</span>
-                        <span class="promo-code-chip">Mã: PARTYFREE · Lấy mã</span>
-                    </div>
-                </article>
+                </div>
+                <div class="promo-carousel-track" id="promo-carousel-track" role="region" aria-label="Danh sách thẻ ưu đãi">
+                    <article class="promo-vcard theme-ruby" data-voucher="DINNER15" tabindex="0" role="button" aria-label="Lưu mã DINNER15">
+                        <img class="promo-vcard-bg" src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=640&q=80" alt="Nhà hàng đặt bàn sớm" referrerpolicy="no-referrer">
+                        <div class="promo-vcard-tint"></div>
+                        <div class="promo-vcard-head">
+                            <div>
+                                <div class="promo-vcard-title">Đặt sớm -15%</div>
+                                <div class="promo-vcard-sub">Nhận bàn trước 18:00</div>
+                            </div>
+                            <span class="promo-vcard-icon" aria-hidden="true">🎁</span>
+                        </div>
+                        <div class="promo-vcard-bottom">
+                            <span class="promo-vcard-place">TableReserve Select</span>
+                            <div class="promo-vcard-foot">
+                                <div>
+                                    <div class="promo-vcard-brand">DINNER15</div>
+                                    <div class="promo-vcard-tier">Early Dining</div>
+                                </div>
+                                <span class="promo-vcard-cta">Lấy mã</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="promo-vcard theme-coral" data-voucher="DESSERT4" tabindex="0" role="button" aria-label="Lưu mã DESSERT4">
+                        <img class="promo-vcard-bg" src="https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=640&q=80" alt="Tráng miệng tặng kèm" referrerpolicy="no-referrer">
+                        <div class="promo-vcard-tint"></div>
+                        <div class="promo-vcard-head">
+                            <div>
+                                <div class="promo-vcard-title">Tặng tráng miệng</div>
+                                <div class="promo-vcard-sub">Bàn từ 4 khách trở lên</div>
+                            </div>
+                            <span class="promo-vcard-icon" aria-hidden="true">🍰</span>
+                        </div>
+                        <div class="promo-vcard-bottom">
+                            <span class="promo-vcard-place">TableReserve Sweet</span>
+                            <div class="promo-vcard-foot">
+                                <div>
+                                    <div class="promo-vcard-brand">DESSERT4</div>
+                                    <div class="promo-vcard-tier">Nhóm 4+ khách</div>
+                                </div>
+                                <span class="promo-vcard-cta">Lấy mã</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="promo-vcard theme-blue" data-voucher="HAPPYHOUR" tabindex="0" role="button" aria-label="Lưu mã HAPPYHOUR">
+                        <img class="promo-vcard-bg" src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=640&q=80" alt="Happy Hour đồ uống" referrerpolicy="no-referrer">
+                        <div class="promo-vcard-tint"></div>
+                        <div class="promo-vcard-head">
+                            <div>
+                                <div class="promo-vcard-title">Happy Hour</div>
+                                <div class="promo-vcard-sub">Đồ uống 1+1 · 17h–19h</div>
+                            </div>
+                            <span class="promo-vcard-icon" aria-hidden="true">🍸</span>
+                        </div>
+                        <div class="promo-vcard-bottom">
+                            <span class="promo-vcard-place">TableReserve Lounge</span>
+                            <div class="promo-vcard-foot">
+                                <div>
+                                    <div class="promo-vcard-brand">HAPPYHOUR</div>
+                                    <div class="promo-vcard-tier">Ưu đãi 80.000đ</div>
+                                </div>
+                                <span class="promo-vcard-cta">Lấy mã</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="promo-vcard theme-emerald" data-voucher="PARTYFREE" tabindex="0" role="button" aria-label="Lưu mã PARTYFREE">
+                        <img class="promo-vcard-bg" src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=640&q=80" alt="Tiệc nhóm sinh nhật" referrerpolicy="no-referrer">
+                        <div class="promo-vcard-tint"></div>
+                        <div class="promo-vcard-head">
+                            <div>
+                                <div class="promo-vcard-title">Bàn tiệc miễn phí</div>
+                                <div class="promo-vcard-sub">Trang trí nhóm 6+ khách</div>
+                            </div>
+                            <span class="promo-vcard-icon" aria-hidden="true">🎉</span>
+                        </div>
+                        <div class="promo-vcard-bottom">
+                            <span class="promo-vcard-place">TableReserve Party</span>
+                            <div class="promo-vcard-foot">
+                                <div>
+                                    <div class="promo-vcard-brand">PARTYFREE</div>
+                                    <div class="promo-vcard-tier">Gói 120.000đ</div>
+                                </div>
+                                <span class="promo-vcard-cta">Lấy mã</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="promo-vcard theme-gold" data-voucher="VIP100K" tabindex="0" role="button" aria-label="Lưu mã VIP100K">
+                        <img class="promo-vcard-bg" src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=640&q=80" alt="Đặc quyền VIP TableReserve" referrerpolicy="no-referrer">
+                        <div class="promo-vcard-tint"></div>
+                        <div class="promo-vcard-head">
+                            <div>
+                                <div class="promo-vcard-title">VIP -100.000đ</div>
+                                <div class="promo-vcard-sub">Đổi 100 điểm thành viên</div>
+                            </div>
+                            <span class="promo-vcard-icon" aria-hidden="true">★</span>
+                        </div>
+                        <div class="promo-vcard-bottom">
+                            <span class="promo-vcard-place">TableReserve Signature</span>
+                            <div class="promo-vcard-foot">
+                                <div>
+                                    <div class="promo-vcard-brand">VIP100K</div>
+                                    <div class="promo-vcard-tier">Thành viên VIP</div>
+                                </div>
+                                <span class="promo-vcard-cta">Lấy mã</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <div class="promo-progress-bar" aria-hidden="true">
+                    <span class="promo-progress-fill" id="promo-progress-fill"></span>
+                </div>
             </section>
 
             <!-- #5 SMART CONCIERGE -->
@@ -270,7 +362,7 @@
                         <select id="fav-collection-select" class="pro-select" hidden aria-label="Chọn bộ sưu tập">
                             <option value="ALL">Tất cả bộ sưu tập</option>
                         </select>
-                        <button type="button" id="btn-open-poll-builder" class="pro-pill-btn">🗳 Bình chọn nhóm (<span id="poll-pick-count">0</span>)</button>
+                        <a href="group.html" class="pro-pill-btn" style="text-decoration:none;">👥 Bàn nhóm</a>
                         <button type="button" id="btn-toggle-heatmap" class="pro-pill-btn">🔥 Bản đồ xu hướng</button>
                     </div>
                 </div>
@@ -295,9 +387,6 @@
                 </div>
                 <nav id="pagination" class="pagination" aria-label="Phân trang nhà hàng"></nav>
             </section>
-
-            <!-- CHI TIẾT + ĐÁNH GIÁ -->
-            <section id="restaurant-detail" class="detail-wrap" hidden aria-live="polite"></section>
 
             <!-- GỢI Ý -->
             <section class="home-section" id="recommendations" aria-labelledby="reco-heading">
@@ -365,6 +454,7 @@
             </div>
             <div class="home-footer-links">
                 <a href="book.html">Đặt bàn</a>
+                <a href="group.html">Bàn nhóm</a>
                 <a href="history.html">Lịch sử</a>
                 <a href="dashboard.html">Tài khoản</a>
                 <a href="../index.html">Giới thiệu</a>
@@ -382,6 +472,10 @@
             <span class="dock-icon" aria-hidden="true">🍽️</span>
             <span class="dock-label">Đặt bàn</span>
         </a>
+        <a href="group.html" class="dash-nav-btn">
+            <span class="dock-icon" aria-hidden="true">👥</span>
+            <span class="dock-label">Bàn nhóm</span>
+        </a>
         <a href="history.html" class="dash-nav-btn">
             <span class="dock-icon" aria-hidden="true">🧾</span>
             <span class="dock-label">Lịch sử</span>
@@ -391,6 +485,9 @@
             <span class="dock-label">Tài khoản</span>
         </a>
     </nav>
+
+    <!-- Chi tiết nhà hàng (Lớp phủ overlay nổi trên cùng) -->
+    <div id="restaurant-detail" class="detail-wrap detail-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Chi tiết nhà hàng"></div>
 
     <!-- Modal tin tức -->
     <div id="news-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="news-modal-title">
@@ -466,26 +563,15 @@
         </div>
     </div>
 
-    <!-- Modal Bình chọn nhóm (#8) -->
-    <div id="poll-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="poll-modal-title">
-        <div class="modal-window large">
-            <div class="modal-head">
-                <h3 id="poll-modal-title" class="modal-title">🗳 Bình chọn quán ăn cho nhóm bạn</h3>
-                <button type="button" id="poll-modal-close" class="modal-close-btn" aria-label="Đóng">&times;</button>
-            </div>
-            <div id="poll-modal-body" class="modal-body"></div>
-        </div>
-    </div>
-
     <div id="toast-host" style="position:fixed; right:20px; bottom:20px; z-index:60; display:flex; flex-direction:column; gap:8px;"></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js?v=2"></script>
+    <script src="../js/api.js?v=3"></script>
     <script src="../js/motion.js"></script>
-    <script src="../js/home.js?v=10"></script>
-    <script src="../js/features-home.js?v=3"></script>
+    <script src="../js/home.js?v=11"></script>
+    <script src="../js/features-home.js?v=4"></script>
     <script src="../js/theme.js"></script>
 </body>
 

@@ -10,9 +10,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/custom.css?v=2">
-    <link rel="stylesheet" href="../css/modern.css">
-    <link rel="stylesheet" href="../css/features.css?v=6">
+    <link rel="stylesheet" href="../css/modern.css?v=3">
+    <link rel="stylesheet" href="../css/custom.css?v=4">
+    <link rel="stylesheet" href="../css/features.css?v=7">
 </head>
 
 <body class="app-body">
@@ -31,7 +31,7 @@
             <button type="button" class="theme-toggle" aria-label="Chuyển đổi giao diện sáng/tối">◐</button>
         </header>
 
-        <!-- Thanh Navigation chính -->
+        <!-- Thanh điều hướng dock dưới cùng -->
         <nav class="restaurant-nav-bar" aria-label="Thanh điều hướng">
             <div class="restaurant-nav-items">
                 <a href="../index.html" class="nav-item-link" title="Về trang chủ TableReserve">
@@ -41,8 +41,11 @@
                     <span class="nav-item-text">Đơn đặt bàn</span>
                 </a>
                 <a href="branches.html" class="nav-item-link">
-                    <span class="nav-item-text">Quản lý chi nhánh</span>
+                    <span class="nav-item-text">Chi nhánh</span>
                 </a>
+                <button type="button" id="dock-btn-qr" class="nav-item-link nav-item-btn" title="Mở quét mã QR Check-in">
+                    <span class="nav-item-text">Quét QR</span>
+                </button>
             </div>
         </nav>
 
@@ -72,9 +75,8 @@
                     </p>
                 </div>
                 <div class="restaurant-hero-actions">
-                    <button type="button" id="btn-owner-checkin-open" class="owner-btn owner-btn-outline" title="Quét mã QR hoặc nhập mã check-in của khách">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/></svg>
-                        <span>Quét QR Check-in</span>
+                    <button type="button" id="btn-open-email-config" class="owner-btn owner-btn-outline" title="Cấu hình Gmail nhận và gửi thông báo đơn đặt bàn">
+                        <span>Cấu hình Gmail</span>
                     </button>
                     <button type="button" id="btn-simulate-order" class="owner-btn owner-btn-subtle" title="Mô phỏng đơn đặt bàn mới qua WebSocket">
                         <span>Giả lập đơn WS</span>
@@ -265,8 +267,8 @@
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn-ghost" data-close-modal="modal-confirm">Huỷ bỏ</button>
-                <button type="button" id="btn-submit-confirm" class="btn-action btn-confirm-act" style="padding:10px 20px; font-size:0.92rem;">
-                    ✓ Xác Nhận Duyệt Đơn
+                <button type="button" id="btn-submit-confirm" class="btn-action btn-confirm-act">
+                    Xác nhận duyệt đơn
                 </button>
             </div>
         </div>
@@ -307,8 +309,8 @@
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn-ghost" data-close-modal="modal-reject">Huỷ</button>
-                <button type="button" id="btn-submit-reject" class="btn-danger" style="padding:10px 20px; font-size:0.92rem;">
-                    ✕ Xác Nhận Từ Chối
+                <button type="button" id="btn-submit-reject" class="btn-danger">
+                    Xác nhận từ chối
                 </button>
             </div>
         </div>
@@ -435,15 +437,53 @@
         </div>
     </div>
 
+    <!-- Modal 5: Cấu hình Gmail thông báo -->
+    <div id="modal-email-config" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-email-title">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3 id="modal-email-title" class="modal-title">Cấu hình thông báo Gmail</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="modal-email-config" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="email-config-status" class="qr-scan-status info" style="margin-bottom:14px;">Đang kiểm tra trạng thái gửi email...</div>
+                <p style="margin:0 0 12px;font-size:0.84rem;color:var(--muted);line-height:1.5;">
+                    Để gửi email thật về Gmail của khách hàng và người quản lý, hãy nhập Gmail gửi đi và
+                    <strong>Mật khẩu ứng dụng 16 ký tự</strong> (tạo trong Google Account → Bảo mật → Xác minh 2 bước → Mật khẩu ứng dụng).
+                </p>
+                <div class="form-group">
+                    <label for="cfg-smtp-user">Gmail gửi đi (SMTP_USER)</label>
+                    <input type="email" id="cfg-smtp-user" placeholder="VD: tenban@gmail.com">
+                </div>
+                <div class="form-group">
+                    <label for="cfg-smtp-password">Mật khẩu ứng dụng Gmail (16 ký tự)</label>
+                    <input type="password" id="cfg-smtp-password" placeholder="Để trống nếu giữ mật khẩu đã lưu">
+                </div>
+                <div class="form-group">
+                    <label for="cfg-owner-email">Gmail nhận thông báo quản lý (dùng cho cả tài khoản mẫu)</label>
+                    <input type="email" id="cfg-owner-email" placeholder="VD: quanly@gmail.com">
+                </div>
+                <div class="form-group">
+                    <label for="cfg-test-email">Gửi email kiểm tra tới</label>
+                    <input type="email" id="cfg-test-email" placeholder="VD: tenban@gmail.com">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn-ghost" data-close-modal="modal-email-config">Đóng</button>
+                <button type="button" id="btn-test-email" class="owner-btn owner-btn-outline">Gửi thử Gmail</button>
+                <button type="button" id="btn-save-email-config" class="owner-btn owner-btn-primary">Lưu cấu hình</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Audio Beep for new order arrival -->
     <audio id="audio-alert" preload="auto" hidden></audio>
 
     <!-- Scripts -->
     <script src="../js/auth.js"></script>
-    <script src="../js/api.js?v=2"></script>
-    <script src="../js/dashboard.js?v=3"></script>
+    <script src="../js/api.js?v=3"></script>
+    <script src="../js/dashboard.js?v=4"></script>
     <script src="../js/jsqr.min.js"></script>
-    <script src="../js/owner-analytics.js?v=4"></script>
+    <script src="../js/owner-analytics.js?v=5"></script>
     <script src="../js/theme.js"></script>
 </body>
 

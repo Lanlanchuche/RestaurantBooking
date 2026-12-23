@@ -61,6 +61,13 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     else:
         restaurant_name = ""
 
+    password = user_in.password or ""
+    if len(password) < 6 or not any(ch.isalpha() for ch in password):
+        raise HTTPException(
+            status_code=400,
+            detail="Mật khẩu phải có tối thiểu 6 ký tự và chứa ít nhất 1 chữ cái.",
+        )
+
     existing_user = (
         db.query(models.User)
         .filter(models.User.email == email)

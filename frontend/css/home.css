@@ -357,8 +357,263 @@
 }
 
 /* --------------------------------------------------------------------------
-   Voucher / khuyến mãi
+   Voucher / khuyến mãi — Upright Restaurant-Photo Card Carousel
    -------------------------------------------------------------------------- */
+.promo-showcase {
+    margin-top: 26px;
+}
+
+.promo-showcase-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.promo-showcase-title {
+    margin: 0;
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 1.28rem;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+.promo-showcase-sub {
+    margin: 3px 0 0;
+    font-size: 0.86rem;
+    color: var(--muted);
+}
+
+.promo-carousel-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.promo-nav-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1.35rem;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    transition: background-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+.promo-nav-btn:hover:not(:disabled) {
+    background: var(--brand);
+    color: #fff;
+    border-color: var(--brand);
+    transform: scale(1.06);
+}
+
+.promo-nav-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.promo-carousel-track {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 4px 2px 12px;
+    scrollbar-width: none;
+    cursor: grab;
+    -webkit-overflow-scrolling: touch;
+}
+
+.promo-carousel-track::-webkit-scrollbar {
+    display: none;
+}
+
+.promo-carousel-track.is-dragging {
+    cursor: grabbing;
+    scroll-snap-type: none;
+    user-select: none;
+}
+
+.promo-vcard {
+    position: relative;
+    flex: 0 0 238px;
+    height: 312px;
+    border-radius: 24px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    cursor: pointer;
+    transform: none;
+    box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.32);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px;
+    color: #fff;
+    transition: transform 0.24s ease, box-shadow 0.24s ease;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.promo-vcard:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 38px -12px rgba(15, 23, 42, 0.42);
+}
+
+.promo-vcard:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.promo-vcard-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    transition: transform 0.45s ease;
+}
+
+.promo-vcard:hover .promo-vcard-bg {
+    transform: scale(1.06);
+}
+
+.promo-vcard-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.promo-vcard.theme-ruby .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(136, 19, 55, 0.88) 0%, rgba(136, 19, 55, 0.22) 48%, rgba(76, 5, 25, 0.92) 100%);
+}
+.promo-vcard.theme-coral .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(225, 79, 89, 0.86) 0%, rgba(225, 79, 89, 0.18) 48%, rgba(136, 19, 55, 0.9) 100%);
+}
+.promo-vcard.theme-blue .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(29, 78, 216, 0.88) 0%, rgba(30, 64, 175, 0.2) 48%, rgba(15, 23, 82, 0.92) 100%);
+}
+.promo-vcard.theme-emerald .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(4, 120, 87, 0.88) 0%, rgba(5, 150, 105, 0.18) 48%, rgba(6, 78, 59, 0.92) 100%);
+}
+.promo-vcard.theme-gold .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(180, 83, 9, 0.88) 0%, rgba(217, 119, 6, 0.2) 48%, rgba(120, 53, 15, 0.94) 100%);
+}
+
+.promo-vcard-head,
+.promo-vcard-bottom {
+    position: relative;
+    z-index: 2;
+}
+
+.promo-vcard-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.promo-vcard-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.promo-vcard-sub {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    opacity: 0.92;
+}
+
+.promo-vcard-icon {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(6px);
+    font-size: 1rem;
+}
+
+.promo-vcard-place {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    opacity: 0.92;
+    margin-bottom: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.promo-vcard-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.promo-vcard-brand {
+    font-size: 1.02rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+}
+
+.promo-vcard-tier {
+    font-size: 0.72rem;
+    opacity: 0.85;
+    margin-top: 2px;
+}
+
+.promo-vcard-cta {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0f172a;
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.promo-progress-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+    margin-top: 4px;
+}
+
+.promo-progress-fill {
+    display: block;
+    height: 100%;
+    width: 35%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brand) 0%, #f43f5e 100%);
+    transition: width 0.2s ease;
+}
+
+@media (max-width: 640px) {
+    .promo-vcard {
+        flex: 0 0 206px;
+        height: 276px;
+        padding: 15px;
+    }
+}
+
 .promo-rail {
     display: flex;
     gap: 14px;
@@ -763,18 +1018,37 @@
 }
 
 /* --------------------------------------------------------------------------
-   Chi tiết nhà hàng (mở bên dưới danh sách)
+   Chi tiết nhà hàng (lớp phủ modal nổi trên cùng)
    -------------------------------------------------------------------------- */
-.detail-wrap {
-    margin-top: 26px;
-    scroll-margin-top: 96px;
-    animation: detail-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+body.has-modal-open {
+    overflow: hidden;
+}
+
+.detail-wrap,
+.detail-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    margin-top: 0;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    overflow-y: auto;
+}
+
+.detail-wrap[hidden],
+.detail-modal-backdrop[hidden] {
+    display: none !important;
 }
 
 @keyframes detail-in {
     from {
         opacity: 0;
-        transform: translateY(24px);
+        transform: translateY(18px) scale(0.97);
     }
     to {
         opacity: 1;
@@ -784,30 +1058,50 @@
 
 .detail-card {
     position: relative;
+    width: min(1040px, 100%);
+    max-height: min(88vh, 880px);
+    overflow-y: auto;
     padding: 26px;
     border: 1px solid var(--line);
     border-radius: 26px;
     background: var(--paper);
-    box-shadow: var(--shadow);
+    box-shadow: 0 28px 64px rgba(15, 23, 42, 0.34);
+    animation: detail-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .detail-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 4;
+    position: sticky;
+    float: right;
+    top: 0;
+    z-index: 8;
+    margin: -8px -8px 8px 12px;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border: 1px solid var(--line);
     border-radius: 50%;
     background: var(--paper);
     color: var(--muted);
-    font-size: 1.1rem;
+    font-size: 1.2rem;
     line-height: 1;
     cursor: pointer;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
     transition: all 0.2s ease;
+}
+
+@media (max-width: 640px) {
+    .detail-wrap,
+    .detail-modal-backdrop {
+        padding: 10px;
+        align-items: flex-end;
+    }
+
+    .detail-card {
+        max-height: 92vh;
+        padding: 18px 16px;
+        border-radius: 22px;
+    }
 }
 
 .detail-close:hover {
@@ -1589,15 +1883,14 @@
 }
 
 /* --------------------------------------------------------------------------
-   Hiệu ứng tàn ảnh cho "60 giây"
+   Hiệu ứng tàn ảnh 1 phía trái liên tục, mượt mà cho "60 giây"
    -------------------------------------------------------------------------- */
 .speed-word {
     position: relative;
     display: inline-block;
     color: var(--brand);
-    transform: skewX(-7deg);
-    animation: speed-lean 3.4s ease-in-out infinite;
-    will-change: transform;
+    transform: skewX(-6deg);
+    animation: none;
 }
 
 .speed-word::before,
@@ -1606,98 +1899,43 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    color: var(--brand);
     opacity: 0;
     pointer-events: none;
     white-space: nowrap;
+    will-change: transform, opacity, filter;
+    animation: speed-afterimage-left 1.6s linear infinite;
 }
 
 .speed-word::before {
-    animation: speed-trail-a 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    color: var(--brand);
+    animation-delay: 0s;
 }
 
 .speed-word::after {
-    animation: speed-trail-b 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    color: var(--brand-accent, #d97706);
+    animation-delay: -0.8s;
 }
 
-@keyframes speed-lean {
-    0%,
-    100% {
-        transform: skewX(-7deg) translateX(0);
-    }
-    8% {
-        transform: skewX(-13deg) translateX(3px);
-    }
-    16% {
-        transform: skewX(-5deg) translateX(0);
-    }
-    55% {
-        transform: skewX(-7deg) translateX(0);
-    }
-    63% {
-        transform: skewX(-12deg) translateX(-2px);
-    }
-    72% {
-        transform: skewX(-6deg) translateX(0);
-    }
-}
-
-@keyframes speed-trail-a {
+@keyframes speed-afterimage-left {
     0% {
         opacity: 0;
-        transform: translateX(0) skewX(0);
-        filter: blur(0);
+        transform: translate3d(0, 0, 0);
+        filter: blur(0px);
     }
-    7% {
-        opacity: 0.55;
-    }
-    22% {
-        opacity: 0;
-        transform: translateX(-18px) skewX(-8deg);
-        filter: blur(2px);
+    16% {
+        opacity: 0.5;
+        transform: translate3d(-4px, 0, 0);
+        filter: blur(0.4px);
     }
     60% {
-        opacity: 0;
+        opacity: 0.24;
+        transform: translate3d(-15px, 0, 0);
+        filter: blur(1.1px);
     }
-    66% {
-        opacity: 0.4;
-    }
-    80% {
+    100% {
         opacity: 0;
-        transform: translateX(16px) skewX(6deg);
+        transform: translate3d(-26px, 0, 0);
         filter: blur(2px);
-    }
-    100% {
-        opacity: 0;
-    }
-}
-
-@keyframes speed-trail-b {
-    0% {
-        opacity: 0;
-        transform: translateX(0);
-    }
-    4% {
-        opacity: 0.3;
-    }
-    16% {
-        opacity: 0;
-        transform: translateX(-30px) skewX(-11deg);
-        filter: blur(4px);
-    }
-    58% {
-        opacity: 0;
-    }
-    63% {
-        opacity: 0.25;
-    }
-    78% {
-        opacity: 0;
-        transform: translateX(28px) skewX(9deg);
-        filter: blur(4px);
-    }
-    100% {
-        opacity: 0;
     }
 }
 

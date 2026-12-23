@@ -79,6 +79,55 @@
     }
 
     /* ===================== #1 INTERACTIVE SVG FLOOR PLAN ===================== */
+    let fpZoom = 100;
+
+    const MOBILE_FLOOR_SLOTS = {
+        1: { x: 82, y: 88, shape: "round" },
+        2: { x: 210, y: 88, shape: "round" },
+        3: { x: 338, y: 88, shape: "round" },
+        4: { x: 146, y: 168, shape: "rect" },
+        5: { x: 274, y: 168, shape: "rect" },
+        6: { x: 86, y: 312, shape: "rect" },
+        7: { x: 210, y: 312, shape: "rect" },
+        8: { x: 334, y: 312, shape: "rect" },
+        9: { x: 86, y: 392, shape: "rect" },
+        10: { x: 210, y: 392, shape: "rect" },
+        11: { x: 334, y: 392, shape: "rect" },
+        12: { x: 112, y: 536, shape: "vip" },
+        13: { x: 308, y: 536, shape: "vip" },
+        14: { x: 86, y: 622, shape: "vip" },
+        15: { x: 210, y: 622, shape: "vip" },
+        16: { x: 334, y: 622, shape: "vip" },
+    };
+
+    const DESKTOP_FLOOR_SLOTS = {
+        1: { x: 90, y: 86, shape: "round" },
+        2: { x: 220, y: 86, shape: "round" },
+        3: { x: 360, y: 86, shape: "rect" },
+        4: { x: 500, y: 86, shape: "rect" },
+        5: { x: 638, y: 86, shape: "round" },
+        6: { x: 118, y: 200, shape: "rect" },
+        7: { x: 284, y: 200, shape: "rect" },
+        8: { x: 450, y: 200, shape: "rect" },
+        9: { x: 118, y: 286, shape: "rect" },
+        10: { x: 284, y: 286, shape: "rect" },
+        11: { x: 450, y: 286, shape: "rect" },
+        12: { x: 638, y: 200, shape: "vip" },
+        13: { x: 638, y: 286, shape: "vip" },
+        14: { x: 168, y: 414, shape: "vip" },
+        15: { x: 380, y: 414, shape: "vip" },
+        16: { x: 592, y: 414, shape: "vip" },
+    };
+
+    function applyFloorPlanZoom() {
+        const svg = document.querySelector("#floor-plan-svg-host svg.fp-svg");
+        const label = document.getElementById("fp-zoom-label");
+        if (label) label.textContent = `${fpZoom}%`;
+        if (svg) {
+            svg.style.width = `${fpZoom}%`;
+        }
+    }
+
     function renderFloorPlanSvg() {
         const host = document.getElementById("floor-plan-svg-host");
         const selText = document.getElementById("fp-selected-text");
@@ -89,11 +138,18 @@
             return;
         }
 
+        const isMobile = window.innerWidth <= 640 || (host.clientWidth > 0 && host.clientWidth <= 500);
         const pickedNum = window.bookingState?.tableNumber;
         const guests = Number(window.bookingState?.guestCount || 2);
 
         const tablesMarkup = data.tables
             .map((t) => {
+                const posMap = isMobile ? MOBILE_FLOOR_SLOTS : DESKTOP_FLOOR_SLOTS;
+                const mapped = posMap[Number(t.table_number)] || { x: t.x, y: t.y, shape: t.shape };
+                const cx = mapped.x;
+                const cy = mapped.y;
+                const shape = mapped.shape || t.shape;
+
                 const isBooked = t.status === "booked";
                 const isSelected = Number(pickedNum) === Number(t.table_number);
                 const undersized = Number(t.seats) < guests;
@@ -107,36 +163,58 @@
                     .join(" ");
 
                 let shapeSvg = "";
-                if (t.shape === "round") {
-                    shapeSvg = `<circle class="fp-shape" cx="${t.x}" cy="${t.y}" r="24"/>`;
-                } else if (t.shape === "vip") {
-                    shapeSvg = `<rect class="fp-shape" x="${t.x - 42}" y="${t.y - 22}" width="84" height="44" rx="12"/>`;
+                if (shape === "round") {
+                    const r = isMobile ? 31 : 28;
+                    shapeSvg = `<circle class="fp-shape" cx="${cx}" cy="${cy}" r="${r}"/>`;
+                } else if (shape === "vip") {
+                    const w = isMobile ? 112 : 122;
+                    const h = isMobile ? 54 : 50;
+                    shapeSvg = `<rect class="fp-shape" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="12"/>`;
                 } else {
-                    shapeSvg = `<rect class="fp-shape" x="${t.x - 32}" y="${t.y - 20}" width="64" height="40" rx="9"/>`;
+                    const w = isMobile ? 104 : 96;
+                    const h = isMobile ? 52 : 48;
+                    shapeSvg = `<rect class="fp-shape" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="10"/>`;
                 }
+
+                const titleSize = isMobile ? "13" : "12.5";
+                const seatSize = isMobile ? "11" : "10.5";
 
                 return `<g class="${cls}" data-table-num="${t.table_number}" data-table-zone="${esc(t.zone)}"
                     data-table-status="${t.status}" tabindex="${isBooked ? -1 : 0}" role="button"
                     aria-label="${esc(t.label)} (${t.seats} ghế, ${esc(t.zone)})">
                     ${shapeSvg}
-                    <text x="${t.x}" y="${t.y - 2}" text-anchor="middle" font-size="11" font-weight="800" fill="#1b1412">${esc(t.label)}</text>
-                    <text x="${t.x}" y="${t.y + 12}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#6b5e57">${t.seats} chỗ</text>
+                    <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="${titleSize}" font-weight="800" fill="#1b1412">${esc(t.label)}</text>
+                    <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="${seatSize}" font-weight="600" fill="#6b5e57">${t.seats} chỗ</text>
                 </g>`;
             })
             .join("");
 
-        host.innerHTML = `<svg class="fp-svg" viewBox="0 0 680 380" role="img" aria-label="Sơ đồ mặt bằng bàn chi nhánh">
-            <rect x="10" y="10" width="660" height="360" rx="16" fill="none" stroke="#e4d6c8" stroke-width="1.5"/>
-            <rect x="24" y="20" width="632" height="96" rx="12" fill="rgba(255,193,7,0.06)" stroke="#f0d9b5" stroke-dasharray="4 4"/>
-            <text x="36" y="38" font-size="10.5" font-weight="700" fill="#9b7856">☀️ CỬA SỔ THOÁNG MÁT</text>
-            <rect x="24" y="128" width="480" height="172" rx="12" fill="rgba(184,50,39,0.03)" stroke="#eadbd0"/>
-            <text x="36" y="146" font-size="10.5" font-weight="700" fill="#8b6d5c">🍽 SẢNH CHÍNH TRUNG TÂM</text>
-            <rect x="516" y="128" width="140" height="172" rx="12" fill="rgba(123,31,162,0.04)" stroke="#dfd0e6"/>
-            <text x="528" y="146" font-size="10.5" font-weight="700" fill="#6a3b7a">👑 KHU VIP</text>
-            <rect x="24" y="308" width="632" height="54" rx="12" fill="rgba(46,125,50,0.04)" stroke="#cde0ce"/>
-            <text x="36" y="324" font-size="10" font-weight="700" fill="#3a6b3d">🌿 BAN CÔNG &amp; BÀN TIỆC LỚN</text>
-            ${tablesMarkup}
-        </svg>`;
+        if (isMobile) {
+            host.innerHTML = `<svg class="fp-svg is-mobile-portrait" viewBox="0 0 420 688" role="img" aria-label="Sơ đồ mặt bằng bàn chi nhánh">
+                <rect x="8" y="8" width="404" height="672" rx="18" fill="none" stroke="#e4d6c8" stroke-width="1.5"/>
+                <rect x="18" y="20" width="384" height="202" rx="14" fill="rgba(255,193,7,0.06)" stroke="#f0d9b5" stroke-dasharray="5 4"/>
+                <text x="32" y="42" font-size="12" font-weight="800" fill="#8b653c">CỬA SỔ THOÁNG MÁT</text>
+                <rect x="18" y="236" width="384" height="216" rx="14" fill="rgba(184,50,39,0.04)" stroke="#eadbd0"/>
+                <text x="32" y="260" font-size="12" font-weight="800" fill="#8b5244">SẢNH CHÍNH TRUNG TÂM</text>
+                <rect x="18" y="466" width="384" height="202" rx="14" fill="rgba(123,31,162,0.05)" stroke="#dfd0e6"/>
+                <text x="32" y="490" font-size="12" font-weight="800" fill="#6a3b7a">PHÒNG VIP &amp; BAN CÔNG</text>
+                ${tablesMarkup}
+            </svg>`;
+        } else {
+            host.innerHTML = `<svg class="fp-svg" viewBox="0 0 760 470" role="img" aria-label="Sơ đồ mặt bằng bàn chi nhánh">
+                <rect x="10" y="10" width="740" height="450" rx="18" fill="none" stroke="#e4d6c8" stroke-width="1.5"/>
+                <rect x="24" y="22" width="712" height="108" rx="14" fill="rgba(255,193,7,0.06)" stroke="#f0d9b5" stroke-dasharray="5 4"/>
+                <text x="40" y="44" font-size="12" font-weight="800" fill="#8b653c">CỬA SỔ THOÁNG MÁT</text>
+                <rect x="24" y="144" width="520" height="186" rx="14" fill="rgba(184,50,39,0.03)" stroke="#eadbd0"/>
+                <text x="40" y="166" font-size="12" font-weight="800" fill="#8b5244">SẢNH CHÍNH TRUNG TÂM</text>
+                <rect x="558" y="144" width="178" height="186" rx="14" fill="rgba(123,31,162,0.05)" stroke="#dfd0e6"/>
+                <text x="574" y="166" font-size="12" font-weight="800" fill="#6a3b7a">KHU VIP</text>
+                <rect x="24" y="344" width="712" height="106" rx="14" fill="rgba(46,125,50,0.04)" stroke="#cde0ce"/>
+                <text x="40" y="368" font-size="12" font-weight="800" fill="#3a6b3d">BAN CÔNG &amp; BÀN TIỆC LỚN</text>
+                ${tablesMarkup}
+            </svg>`;
+        }
+        applyFloorPlanZoom();
 
         host.querySelectorAll(".fp-table[data-table-num]").forEach((node) => {
             const pick = () => {
@@ -647,7 +725,25 @@
 
     document.addEventListener("DOMContentLoaded", () => {
         void loadVouchersAndLoyalty();
-        renderMidpointMembers();
+        if (document.getElementById("group-midpoint-section")) {
+            renderMidpointMembers();
+        }
+
+        document.getElementById("fp-zoom-in")?.addEventListener("click", () => {
+            fpZoom = Math.min(200, fpZoom + 20);
+            applyFloorPlanZoom();
+        });
+        document.getElementById("fp-zoom-out")?.addEventListener("click", () => {
+            fpZoom = Math.max(80, fpZoom - 20);
+            applyFloorPlanZoom();
+        });
+        let fpResizeTimer = null;
+        window.addEventListener("resize", () => {
+            clearTimeout(fpResizeTimer);
+            fpResizeTimer = setTimeout(() => {
+                if (state.floorPlanData) renderFloorPlanSvg();
+            }, 160);
+        });
 
         document.getElementById("btn-toggle-midpoint")?.addEventListener("click", (e) => {
             const body = document.getElementById("midpoint-body");
@@ -694,7 +790,9 @@
             syncWaitlistBanner(branch);
             void loadFloorPlan(branch.id);
             connectFloorPlanWs(branch.id);
-            void loadBranchMenu(branch.id);
+            if (document.getElementById("preorder-menu-grid")) {
+                void loadBranchMenu(branch.id);
+            }
         });
 
         window.addEventListener("tr:booking-state-changed", () => {
@@ -717,7 +815,9 @@
             syncWaitlistBanner(window.bookingState.selectedBranch);
             void loadFloorPlan(window.bookingState.selectedBranch.id);
             connectFloorPlanWs(window.bookingState.selectedBranch.id);
-            void loadBranchMenu(window.bookingState.selectedBranch.id);
+            if (document.getElementById("preorder-menu-grid")) {
+                void loadBranchMenu(window.bookingState.selectedBranch.id);
+            }
         }
     });
 })();

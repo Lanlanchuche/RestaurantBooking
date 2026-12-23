@@ -360,22 +360,69 @@
     border-radius: 4px;
     border: 1px solid rgba(0, 0, 0, 0.15);
 }
+.fp-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.fp-zoom-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper, #fff);
+}
+.fp-zoom-btn {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+.fp-zoom-btn:hover {
+    background: var(--cream);
+}
+.fp-zoom-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    min-width: 38px;
+    text-align: center;
+    color: var(--muted);
+}
 .fp-svg-wrap {
     background: var(--paper, #fff);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 8px;
-    overflow-x: auto;
+    padding: 10px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
 }
 .fp-svg {
     width: 100%;
-    min-width: 520px;
     height: auto;
     display: block;
+    transition: width 0.2s ease;
+}
+.fp-svg.is-mobile-portrait {
+    max-width: 440px;
+    margin: 0 auto;
+}
+.fp-svg text {
+    font-family: "Be Vietnam Pro", system-ui, sans-serif;
+    pointer-events: none;
 }
 .fp-table {
     cursor: pointer;
-    transition: transform 0.15s ease;
+    transition: opacity 0.15s ease;
 }
 .fp-table .fp-shape {
     fill: #edf7ed;

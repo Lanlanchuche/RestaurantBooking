@@ -45,6 +45,7 @@ import html
 import json
 import logging
 import os
+import re
 import smtplib
 import time
 import urllib.error
@@ -55,6 +56,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import parseaddr
 from html.parser import HTMLParser
+from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
@@ -140,10 +142,37 @@ def _env_number(
     return max(minimum, value)
 
 
+_SYNTHETIC_DEMO_DOMAINS = ("@hanoi.vn", "@tablereserve.vn", "@example.com", "@localhost", ".local")
+
+
+def _is_synthetic_demo_email(addr: str | None) -> bool:
+    """Trả True nếu địa chỉ email thuộc domain mẫu không thể nhận Gmail thật."""
+    raw = (addr or "").strip().lower()
+    if not raw or "@" not in raw:
+        return True
+    return any(raw.endswith(suffix) for suffix in _SYNTHETIC_DEMO_DOMAINS)
+
+
+def _fallback_real_email() -> str | None:
+    """Email nhận thông báo dự phòng cho tài khoản demo hoặc nhà hàng chưa đặt Gmail thật."""
+    fallback = (
+        os.getenv("OWNER_NOTIFICATION_EMAIL")
+        or os.getenv("SMTP_USER")
+        or ""
+    ).strip()
+    return fallback if fallback and "@" in fallback else None
+
+
 def _smtp_config() -> dict:
     """Đọc cấu hình SMTP từ biến môi trường tại thời điểm gửi."""
+    load_dotenv(override=True)
 
     host = (os.getenv("SMTP_HOST") or DEFAULT_SMTP_HOST).strip()
+    raw_password = os.getenv("SMTP_PASSWORD") or ""
+    if "gmail.com" in host.lower():
+        password = "".join(raw_password.split())
+    else:
+        password = raw_password.strip()
 
     return {
         "host": host or DEFAULT_SMTP_HOST,
@@ -154,7 +183,7 @@ def _smtp_config() -> dict:
             1,
         ),
         "user": (os.getenv("SMTP_USER") or "").strip(),
-        "password": os.getenv("SMTP_PASSWORD") or "",
+        "password": password,
         "use_ssl": _env_bool("SMTP_USE_SSL"),
         "timeout": _env_number(
             "SMTP_TIMEOUT",
@@ -651,10 +680,14 @@ class EmailService:
 
     @staticmethod
     def _customer_email(customer) -> str | None:
-        """Lấy email của khách hàng từ quan hệ customer.user."""
+        """Lấy email của khách hàng; tự chuyển hướng sang email nhận thông báo nếu là email demo."""
 
         try:
-            return getattr(getattr(customer, "user", None), "email", None)
+            addr = (getattr(getattr(customer, "user", None), "email", None) or "").strip()
+            if addr and not _is_synthetic_demo_email(addr):
+                return addr
+            fallback = _fallback_real_email()
+            return fallback or (addr or None)
         except Exception:
             logger.exception(
                 "Không đọc được email của customer %s.",
@@ -664,20 +697,95 @@ class EmailService:
 
     @staticmethod
     def _restaurant_email(branch) -> str | None:
-        """Lấy email chủ nhà hàng từ quan hệ branch.restaurant.owner."""
+        """Lấy email chủ nhà hàng từ Email liên hệ trong mô tả, owner.email, hoặc fallback Gmail thật."""
 
         try:
-            return getattr(
-                getattr(getattr(branch, "restaurant", None), "owner", None),
-                "email",
-                None,
-            )
+            restaurant = getattr(branch, "restaurant", None)
+            desc = getattr(restaurant, "description", "") or ""
+            match = re.search(r"Email\s*liên\s*hệ\s*:\s*([^\s,;]+@[^\s,;]+)", desc, flags=re.IGNORECASE)
+            contact_email = match.group(1).strip() if match else ""
+            if contact_email and not _is_synthetic_demo_email(contact_email):
+                return contact_email
+
+            owner_email = (getattr(getattr(restaurant, "owner", None), "email", None) or "").strip()
+            if owner_email and not _is_synthetic_demo_email(owner_email):
+                return owner_email
+
+            fallback = _fallback_real_email()
+            return fallback or (contact_email or owner_email or None)
         except Exception:
             logger.exception(
                 "Không đọc được email chủ nhà hàng của branch %s.",
                 getattr(branch, "id", None),
             )
             return None
+
+    def get_email_status(self) -> dict:
+        """Trả về trạng thái cấu hình email hiện tại (không lộ mật khẩu)."""
+        config = _email_config()
+        smtp = config["smtp"]
+        return {
+            "provider": config["provider"],
+            "configured": config["provider"] != "mock",
+            "smtp_host": smtp["host"],
+            "smtp_port": smtp["port"],
+            "smtp_user": smtp["user"],
+            "has_password": bool(smtp["password"]),
+            "owner_notification_email": (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip(),
+            "from_address": config["from"],
+        }
+
+    async def send_test_notification(self, target_email: str) -> dict:
+        """Gửi email kiểm tra trực tiếp để xác nhận luồng Gmail hoạt động ngay lập tức."""
+        config = _email_config()
+        target = (target_email or "").strip() or _fallback_real_email() or ""
+        if not target or "@" not in target:
+            raise ValueError("Vui lòng nhập địa chỉ Gmail nhận thử nghiệm hợp lệ.")
+        if config["provider"] == "mock":
+            raise ValueError(
+                "Chưa cấu hình SMTP_USER và SMTP_PASSWORD (mật khẩu ứng dụng Gmail 16 ký tự). "
+                "Hiện hệ thống đang chạy chế độ mock nên chưa thể gửi Gmail thật."
+            )
+
+        subject = "Kiểm tra thông báo Gmail — TableReserve"
+        html_body = self._base_html(
+            "Kết nối Gmail thành công",
+            "<p>Đây là email kiểm tra từ hệ thống <strong>TableReserve</strong>.</p>"
+            + self._row("Nhà cung cấp", config["provider"].upper())
+            + self._row("Địa chỉ gửi", config["from"] or config["smtp"]["user"])
+            + self._row("Địa chỉ nhận", target)
+            + self._row("Thời gian", self._format_datetime(datetime.now(timezone.utc)))
+            + "<p style='margin-top:14px;'>Từ bây giờ, các thông báo đặt bàn mới, xác nhận, từ chối và hủy đơn "
+            "sẽ được gửi tự động tới cả khách hàng và người quản lý.</p>",
+        )
+        text_body = _html_to_text(html_body)
+
+        self._ensure_executor()
+        loop = asyncio.get_running_loop()
+        try:
+            await loop.run_in_executor(
+                self.executor,
+                self._deliver,
+                config,
+                target,
+                subject,
+                html_body,
+                text_body,
+            )
+        except smtplib.SMTPAuthenticationError as exc:
+            raise ValueError(
+                "Gmail từ chối xác thực (SMTP 535). Hãy bật xác minh 2 bước (2FA) và dùng "
+                "Mật khẩu ứng dụng Gmail 16 ký tự (App Password), không dùng mật khẩu đăng nhập thường."
+            ) from exc
+        except Exception as exc:
+            raise ValueError(f"Gửi email thử nghiệm thất bại: {exc}") from exc
+
+        return {
+            "ok": True,
+            "provider": config["provider"],
+            "to": target,
+            "detail": f"Đã gửi email kiểm tra thành công tới {target}.",
+        }
 
     # ------------------------------------------------------------------
     # SENDING

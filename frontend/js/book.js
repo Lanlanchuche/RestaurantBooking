@@ -223,70 +223,117 @@ function initUserHeader(user) {
 
     if (nameInput && !nameInput.value) nameInput.value = bookingState.customerName;
     if (phoneInput && !phoneInput.value) phoneInput.value = bookingState.customerPhone;
+    if (typeof window.syncShopeeContactSummary === "function") {
+        window.syncShopeeContactSummary();
+    }
 }
+
+function setShopeeContactEditorOpen(open) {
+    const editor = document.getElementById("shopee-contact-editor");
+    const btn = document.getElementById("btn-toggle-contact-edit");
+    if (!editor) return;
+    editor.hidden = !open;
+    if (btn) {
+        btn.setAttribute("aria-expanded", String(open));
+        btn.textContent = open ? "THU GỌN" : "THAY ĐỔI";
+    }
+}
+
+function syncShopeeContactSummary() {
+    const nameInput = document.getElementById("book-cust-name");
+    const phoneInput = document.getElementById("book-cust-phone");
+    const addrInput = document.getElementById("book-address");
+
+    const nameVal = (nameInput?.value || bookingState.customerName || "").trim();
+    const phoneVal = (phoneInput?.value || bookingState.customerPhone || "").trim();
+    const addrVal = (addrInput?.value || localStorage.getItem("tr-default-address") || "").trim();
+
+    bookingState.customerName = nameVal;
+    bookingState.customerPhone = phoneVal;
+
+    const sumName = document.getElementById("summary-contact-name");
+    const sumPhone = document.getElementById("summary-contact-phone");
+    const sumAddr = document.getElementById("summary-contact-address");
+    if (sumName) sumName.textContent = nameVal || "Chưa nhập họ tên";
+    if (sumPhone) sumPhone.textContent = phoneVal || "Chưa có SĐT";
+    if (sumAddr) {
+        sumAddr.textContent = addrVal || "Chưa có địa chỉ — Bấm THAY ĐỔI để nhập hoặc lấy GPS";
+    }
+}
+window.syncShopeeContactSummary = syncShopeeContactSummary;
+window.setShopeeContactEditorOpen = setShopeeContactEditorOpen;
 
 /**
  * Load danh sách chi nhánh: ưu tiên API backend (dữ liệu thật đã seed),
  * sau đó localStorage, cuối cùng là dữ liệu seed Hà Nội đóng gói sẵn.
  */
 async function loadBranchesData() {
-    // 1) API công khai của backend — trả về toàn bộ chi nhánh + ảnh nhà hàng
-    try {
-        const [branchRes, restaurantRes] = await Promise.allSettled([
-            api.get("/customer/branches"),
-            api.get("/restaurants")
-        ]);
-        const data = branchRes.status === "fulfilled" ? branchRes.value : null;
-        const restaurants =
-            restaurantRes.status === "fulfilled" && Array.isArray(restaurantRes.value)
-                ? restaurantRes.value
-                : [];
-        const imageByRestaurant = new Map(
-            restaurants.map((r) => [Number(r.id), r])
-        );
-
-        if (Array.isArray(data) && data.length > 0) {
-            currentBranches = data.map((b, idx) => {
-                const info = imageByRestaurant.get(Number(b.restaurant_id));
-                const branchPhotos = Array.isArray(b.photos) ? b.photos.filter(Boolean) : [];
-                const photos = branchPhotos.length
-                    ? branchPhotos
-                    : (info && Array.isArray(info.photos) ? info.photos : []);
-                return normalizeBranch(
-                    {
-                        ...b,
-                        image_url: (b.image_url || photos[0] || (info && info.image_url) || ""),
-                        fallback_image_url: (b.fallback_image_url || (info && info.fallback_image_url) || ""),
-                        photos,
-                    },
-                    idx
-                );
-            });
-            console.info(`[book] Đã tải ${currentBranches.length} chi nhánh từ backend.`);
-            return;
-        }
-    } catch (err) {
-        console.warn("[book] Không tải được /customer/branches:", err.message);
+    if (typeof setLoading === "function") {
+        setLoading(true, "Đang tải bản đồ & chi nhánh...");
     }
-
-    // 2) Fallback: dữ liệu do trang quản lý chi nhánh lưu trong localStorage
     try {
-        const stored = localStorage.getItem("restaurant_branches");
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                currentBranches = parsed.map(normalizeBranch);
-                console.info(`[book] Đã tải ${currentBranches.length} chi nhánh từ localStorage.`);
+        // 1) API công khai của backend — trả về toàn bộ chi nhánh + ảnh nhà hàng
+        try {
+            const [branchRes, restaurantRes] = await Promise.allSettled([
+                api.get("/customer/branches"),
+                api.get("/restaurants")
+            ]);
+            const data = branchRes.status === "fulfilled" ? branchRes.value : null;
+            const restaurants =
+                restaurantRes.status === "fulfilled" && Array.isArray(restaurantRes.value)
+                    ? restaurantRes.value
+                    : [];
+            const imageByRestaurant = new Map(
+                restaurants.map((r) => [Number(r.id), r])
+            );
+
+            if (Array.isArray(data) && data.length > 0) {
+                currentBranches = data.map((b, idx) => {
+                    const info = imageByRestaurant.get(Number(b.restaurant_id));
+                    const branchPhotos = Array.isArray(b.photos) ? b.photos.filter(Boolean) : [];
+                    const photos = branchPhotos.length
+                        ? branchPhotos
+                        : (info && Array.isArray(info.photos) ? info.photos : []);
+                    return normalizeBranch(
+                        {
+                            ...b,
+                            image_url: (b.image_url || photos[0] || (info && info.image_url) || ""),
+                            fallback_image_url: (b.fallback_image_url || (info && info.fallback_image_url) || ""),
+                            photos,
+                        },
+                        idx
+                    );
+                });
+                console.info(`[book] Đã tải ${currentBranches.length} chi nhánh từ backend.`);
                 return;
             }
+        } catch (err) {
+            console.warn("[book] Không tải được /customer/branches:", err.message);
         }
-    } catch {
-        // Ignore
-    }
 
-    // 3) Fallback cuối: dữ liệu seed Hà Nội (giống seed_hanoi.py)
-    currentBranches = HANOI_SEED_BRANCHES.map(normalizeBranch);
-    console.info(`[book] Backend offline — dùng ${currentBranches.length} chi nhánh seed Hà Nội.`);
+        // 2) Fallback: dữ liệu do trang quản lý chi nhánh lưu trong localStorage
+        try {
+            const stored = localStorage.getItem("restaurant_branches");
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    currentBranches = parsed.map(normalizeBranch);
+                    console.info(`[book] Đã tải ${currentBranches.length} chi nhánh từ localStorage.`);
+                    return;
+                }
+            }
+        } catch {
+            // Ignore
+        }
+
+        // 3) Fallback cuối: dữ liệu seed Hà Nội (giống seed_hanoi.py)
+        currentBranches = HANOI_SEED_BRANCHES.map(normalizeBranch);
+        console.info(`[book] Backend offline — dùng ${currentBranches.length} chi nhánh seed Hà Nội.`);
+    } finally {
+        if (typeof setLoading === "function") {
+            setLoading(false);
+        }
+    }
 }
 
 /**
@@ -1205,12 +1252,16 @@ async function handleBookingSubmit() {
     const custPhone = phoneInput ? phoneInput.value.trim() : bookingState.customerPhone;
 
     if (!custName) {
+        setShopeeContactEditorOpen(true);
+        document.getElementById("shopee-contact-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
         showToast("Vui lòng nhập họ và tên người liên hệ nhận bàn.", "danger");
         nameInput?.focus();
         return;
     }
 
     if (!custPhone) {
+        setShopeeContactEditorOpen(true);
+        document.getElementById("shopee-contact-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
         showToast("Vui lòng nhập số điện thoại để nhà hàng giữ chỗ.", "danger");
         phoneInput?.focus();
         return;
@@ -1980,12 +2031,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (addressInput) {
             if (savedAddress && !addressInput.value) addressInput.value = savedAddress;
+            addressInput.addEventListener("input", () => syncShopeeContactSummary());
             addressInput.addEventListener("change", () => {
                 const val = addressInput.value.trim();
                 if (val) {
                     localStorage.setItem("tr-default-address", val);
                     setMapStatus("Đã lưu địa chỉ mặc định.");
                 }
+                syncShopeeContactSummary();
             });
             addressInput.addEventListener("keydown", (e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -1993,6 +2046,32 @@ document.addEventListener("DOMContentLoaded", async () => {
                     if (btnShow) btnShow.click();
                 }
             });
+        }
+
+        // Shopee-style unified contact card controls
+        const nameEl = document.getElementById("book-cust-name");
+        const phoneEl = document.getElementById("book-cust-phone");
+        nameEl?.addEventListener("input", syncShopeeContactSummary);
+        phoneEl?.addEventListener("input", syncShopeeContactSummary);
+
+        document.getElementById("btn-toggle-contact-edit")?.addEventListener("click", () => {
+            const editor = document.getElementById("shopee-contact-editor");
+            if (!editor) return;
+            setShopeeContactEditorOpen(editor.hidden);
+        });
+        document.getElementById("btn-done-contact-edit")?.addEventListener("click", () => {
+            syncShopeeContactSummary();
+            setShopeeContactEditorOpen(false);
+            const addr = addressInput ? addressInput.value.trim() : "";
+            if (addr) {
+                localStorage.setItem("tr-default-address", addr);
+                void window.findNearestBranches({ address: addr, keepSelected: Boolean(bookingState.selectedBranch) });
+            }
+        });
+        syncShopeeContactSummary();
+        // Mở sẵn editor nếu khách chưa có tên hoặc SĐT
+        if (!(nameEl?.value.trim()) || !(phoneEl?.value.trim())) {
+            setShopeeContactEditorOpen(true);
         }
 
         /* 📍 Lấy vị trí hiện tại */
@@ -2014,6 +2093,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         if (addressInput) {
                             addressInput.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
                         }
+                        syncShopeeContactSummary();
                         await window.findNearestBranches({ lat, lng, keepSelected: Boolean(bookingState.selectedBranch) });
                         btnGet.disabled = false;
                         btnGet.textContent = originalText;
@@ -2040,6 +2120,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     "Hồ Hoàn Kiếm, Hà Nội";
                 if (addressInput) addressInput.value = saved;
                 localStorage.setItem("tr-default-address", saved);
+                syncShopeeContactSummary();
                 window.findNearestBranches({ address: saved, keepSelected: Boolean(bookingState.selectedBranch) });
             });
         }

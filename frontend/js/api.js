@@ -177,16 +177,58 @@ function showToast(message, type = "info", duration = 3200) {
     }, duration);
 }
 
-function setLoading(show, message = "Đang xử lý...") {
+function resolveLogoAssetPath() {
+    if (typeof window === "undefined" || !window.location) {
+        return "assets/logo-mark.png";
+    }
+    const p = window.location.pathname || "";
+    if (p.includes("/customer/") || p.includes("/restaurant/")) {
+        return "../assets/logo-mark.png";
+    }
+    return "assets/logo-mark.png";
+}
+
+function escapeLoaderHtml(text) {
+    return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function setLoading(show, message = "Đang tải dữ liệu...") {
     let overlay = document.getElementById("loading-overlay");
     if (show) {
+        const logoSrc = resolveLogoAssetPath();
+        const safeMsg = escapeLoaderHtml(message);
         if (!overlay) {
             overlay = document.createElement("div");
             overlay.id = "loading-overlay";
-            overlay.innerHTML = `<div class="loading-card">${message}</div>`;
+            overlay.innerHTML = `
+                <div class="loading-card tr-beating-loader" role="status" aria-live="polite">
+                    <div class="tr-beat-stage" aria-hidden="true">
+                        <span class="tr-beat-halo"></span>
+                        <span class="tr-beat-halo delay"></span>
+                        <div class="tr-beat-logo-wrap">
+                            <img src="${logoSrc}" alt="" class="tr-beat-logo-img">
+                        </div>
+                    </div>
+                    <div class="tr-beat-brand">TableReserve</div>
+                    <div class="tr-beat-text">${safeMsg}</div>
+                </div>`;
             document.body.appendChild(overlay);
         } else {
-            overlay.querySelector(".loading-card").textContent = message;
+            const textEl = overlay.querySelector(".tr-beat-text");
+            if (textEl) {
+                textEl.textContent = message;
+            } else {
+                const card = overlay.querySelector(".loading-card");
+                if (card) card.textContent = message;
+            }
+            const imgEl = overlay.querySelector(".tr-beat-logo-img");
+            if (imgEl && imgEl.getAttribute("src") !== logoSrc) {
+                imgEl.setAttribute("src", logoSrc);
+            }
             overlay.hidden = false;
         }
         return;
