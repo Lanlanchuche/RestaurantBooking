@@ -350,6 +350,28 @@ VOUCHERS: list[dict[str, Any]] = [
         "min_guests": 1,
         "points_cost": 100,
     },
+    {
+        "code": "LUNCH20",
+        "title": "Ưu đãi bữa trưa -20%",
+        "description": "Giảm tới 60.000đ khi đặt bàn khung trưa 11:00 – 14:00.",
+        "badge": "11:00–14:00",
+        "min_guests": 1,
+        "window_hours": (11, 14),
+    },
+    {
+        "code": "HOTPOT60K",
+        "title": "Lẩu & Nướng giảm 60K",
+        "description": "Tặng ngay 60.000đ cho nhóm từ 3 khách dùng lẩu hoặc nướng.",
+        "badge": "Nhóm 3+",
+        "min_guests": 3,
+    },
+    {
+        "code": "COUPLE99",
+        "title": "Hẹn hò tặng Mocktail",
+        "description": "Tặng cặp đồ uống chào mừng trị giá 75.000đ cho bàn từ 2 khách.",
+        "badge": "Bàn 2+",
+        "min_guests": 2,
+    },
 ]
 
 _VOUCHER_MAP = {v["code"]: v for v in VOUCHERS}
@@ -432,6 +454,12 @@ def validate_voucher(
         discount = 120_000
     elif normalized == "VIP100K":
         discount = 100_000
+    elif normalized == "LUNCH20":
+        discount = 60_000
+    elif normalized == "HOTPOT60K":
+        discount = 60_000
+    elif normalized == "COUPLE99":
+        discount = 75_000
     else:
         discount = 0
 

@@ -1061,6 +1061,12 @@
     color: #fff;
     border-color: rgba(255, 255, 255, 0.22);
 }
+.qr-photo-preview-wrap[hidden],
+.qr-scanner-stage[hidden],
+.qr-scan-status[hidden] {
+    display: none !important;
+}
+
 .qr-photo-preview-wrap {
     display: flex;
     justify-content: center;

@@ -505,6 +505,15 @@
 .promo-vcard.theme-gold .promo-vcard-tint {
     background: linear-gradient(180deg, rgba(180, 83, 9, 0.88) 0%, rgba(217, 119, 6, 0.2) 48%, rgba(120, 53, 15, 0.94) 100%);
 }
+.promo-vcard.theme-plum .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(107, 33, 168, 0.88) 0%, rgba(147, 51, 234, 0.2) 48%, rgba(59, 7, 100, 0.94) 100%);
+}
+.promo-vcard.theme-teal .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(15, 118, 110, 0.88) 0%, rgba(20, 184, 166, 0.2) 48%, rgba(19, 78, 74, 0.94) 100%);
+}
+.promo-vcard.theme-indigo .promo-vcard-tint {
+    background: linear-gradient(180deg, rgba(55, 48, 163, 0.88) 0%, rgba(99, 102, 241, 0.2) 48%, rgba(30, 27, 75, 0.94) 100%);
+}
 
 .promo-vcard-head,
 .promo-vcard-bottom {
