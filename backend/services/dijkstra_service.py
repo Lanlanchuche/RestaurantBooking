@@ -2,23 +2,28 @@
 dijkstra_service.py
 
 Dịch vụ tính toán khoảng cách đường bộ và tìm các chi nhánh nhà hàng gần nhất.
-Sử dụng OSMnx + NetworkX với thuật toán Dijkstra và cơ chế lưu trữ cache đồ thị (.pkl).
-Tự động chuyển sang khoảng cách Haversine khi đồ thị không khả dụng.
+Sử dụng đồ thị nén CSR (`CompactRoadGraph`, format `compact_csr_v1`) chỉ bằng
+`array` chuẩn của Python + `heapq` + lưới không gian 0.01°, giảm RAM từ ~350 MB
+(3 bản sao `nx.MultiDiGraph` + `shapely.LineString`) xuống còn ~7-12 MB mà vẫn
+giữ đầy đủ đường cong phố và tên đường thực tế.
+Tự động chuyển sang khoảng cách Haversine khi tọa độ ngoài vùng phủ cache.
 """
 
 from __future__ import annotations
 
 import asyncio
+import gc
+import heapq
 import logging
 import math
+import os
 import pickle
 import re
 import zlib
+from array import array
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Sequence
-
-import networkx as nx
-
+from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -28,11 +33,22 @@ OSM_GRAPH_RADIUS_METERS: int = 10_000
 MAX_SNAP_DISTANCE_METERS: float = 1_800.0
 ROAD_NETWORK_TYPE: str = "drive"
 CACHE_DIR: Path = Path("backend/cache/osm_graphs")
-_GRAPH_MEMORY_CACHE: dict[str, nx.MultiDiGraph] = {}
-_MERGED_GRAPH: nx.MultiDiGraph | None = None
-_GRAPH_NODE_INDEX: dict[int, list[tuple[Any, float, float]]] = {}
-_COORD_NODE_CACHE: dict[tuple[int, float, float], Any] = {}
+COMPACT_FORMAT_TAG: str = "compact_csr_v1"
+_GRID_SCALE: float = 100.0  # ô lưới ~1.1 km
+_MAX_COORD_CACHE_SIZE: int = 2048
+_INF: float = float("inf")
+
+_MERGED_GRAPH: CompactRoadGraph | None = None
+_COORD_NODE_CACHE: OrderedDict[tuple[int, float, float], int] = OrderedDict()
 _CACHE_FILE_RE = re.compile(r"^osm_(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)_(\d+)m\.pkl$")
+
+
+class NodeOutOfRangeError(ValueError):
+    """Tọa độ nằm ngoài vùng phủ đồ thị đường bộ."""
+
+
+class PathNotFoundError(ValueError):
+    """Không tìm thấy đường đi giữa hai node trên đồ thị."""
 
 
 def _haversine(
@@ -41,19 +57,8 @@ def _haversine(
     lat2: float,
     lon2: float,
 ) -> float:
-    """
-    Tính khoảng cách đường tròn lớn giữa hai tọa độ GPS theo đơn vị mét.
-
-    Args:
-        lat1: Vĩ độ điểm thứ nhất.
-        lon1: Kinh độ điểm thứ nhất.
-        lat2: Vĩ độ điểm thứ hai.
-        lon2: Kinh độ điểm thứ hai.
-
-    Returns:
-        Khoảng cách tính theo mét (float).
-    """
-    earth_radius_m = 6_371_008.8  # Bán kính Trái Đất trung bình (mét)
+    """Tính khoảng cách đường tròn lớn giữa hai tọa độ GPS theo đơn vị mét."""
+    earth_radius_m = 6_371_008.8
 
     lat1_f = float(lat1)
     lon1_f = float(lon1)
@@ -74,77 +79,610 @@ def _haversine(
     return earth_radius_m * c
 
 
-def _find_covering_cached_graph(lat: float, lon: float) -> Path | None:
-    """Tìm file cache .pkl đã có bao phủ toạ độ (lat, lon) trong 85% bán kính."""
-    if not CACHE_DIR.exists():
+def _extract_edge_name(raw_name: Any) -> str:
+    if isinstance(raw_name, list):
+        raw_name = raw_name[0] if raw_name else ""
+    if not raw_name:
+        return ""
+    return str(raw_name).strip()
+
+
+def _extract_curved_points(geom: Any) -> list[tuple[float, float]] | None:
+    if geom is None or not hasattr(geom, "coords"):
         return None
-    best_path: Path | None = None
-    best_dist = float("inf")
-    for path in CACHE_DIR.glob("osm_*_*_*m.pkl"):
-        m = _CACHE_FILE_RE.match(path.name)
-        if not m:
-            continue
-        c_lat, c_lon, c_radius = float(m.group(1)), float(m.group(2)), int(m.group(3))
-        dist_m = _haversine(lat, lon, c_lat, c_lon)
-        if dist_m <= c_radius * 0.85 and dist_m < best_dist:
-            best_dist = dist_m
-            best_path = path
-    return best_path
+    try:
+        pts = list(geom.coords)
+    except Exception:  # noqa: BLE001
+        return None
+    if len(pts) <= 2:
+        return None
+    return [(float(lat_val), float(lon_val)) for lon_val, lat_val in pts]
 
 
-def _load_pickle_graph(filepath: Path) -> nx.MultiDiGraph:
-    key = str(filepath.resolve())
-    cached = _GRAPH_MEMORY_CACHE.get(key)
-    if cached is not None:
-        return cached
-    with open(filepath, "rb") as f:
-        graph = pickle.load(f)
-    _GRAPH_MEMORY_CACHE[key] = graph
-    return graph
+class CompactRoadGraph:
+    """Đồ thị đường bộ nén CSR siêu nhẹ (~7-12 MB RAM cho >50k node, >120k cạnh)."""
+
+    __slots__ = (
+        "node_ids",
+        "node_lat",
+        "node_lon",
+        "fwd_offsets",
+        "fwd_targets",
+        "fwd_lengths",
+        "fwd_names",
+        "fwd_geom_offsets",
+        "geom_coords",
+        "rev_offsets",
+        "rev_sources",
+        "rev_lengths",
+        "rev_fwd_edge",
+        "street_names",
+        "grid",
+        "center_lat",
+        "center_lon",
+        "radius_m",
+    )
+
+    def __init__(
+        self,
+        node_ids: array,
+        node_lat: array,
+        node_lon: array,
+        fwd_offsets: array,
+        fwd_targets: array,
+        fwd_lengths: array,
+        fwd_names: array,
+        fwd_geom_offsets: array,
+        geom_coords: array,
+        street_names: list[str],
+        center_lat: float = 21.0285,
+        center_lon: float = 105.8542,
+        radius_m: int = OSM_GRAPH_RADIUS_METERS,
+    ) -> None:
+        self.node_ids = node_ids
+        self.node_lat = node_lat
+        self.node_lon = node_lon
+        self.fwd_offsets = fwd_offsets
+        self.fwd_targets = fwd_targets
+        self.fwd_lengths = fwd_lengths
+        self.fwd_names = fwd_names
+        self.fwd_geom_offsets = fwd_geom_offsets
+        self.geom_coords = geom_coords
+        self.street_names = street_names
+        self.center_lat = float(center_lat)
+        self.center_lon = float(center_lon)
+        self.radius_m = int(radius_m)
+
+        self.rev_offsets, self.rev_sources, self.rev_lengths, self.rev_fwd_edge = (
+            self._build_reverse_csr()
+        )
+        self.grid = self._build_spatial_grid()
+
+    @property
+    def nodes_count(self) -> int:
+        return len(self.node_lat)
+
+    @property
+    def edges_count(self) -> int:
+        return len(self.fwd_targets)
+
+    # Compatibility shim for callers reading len(g.nodes) / len(g.edges)
+    @property
+    def nodes(self) -> range:
+        return range(len(self.node_lat))
+
+    @property
+    def edges(self) -> range:
+        return range(len(self.fwd_targets))
+
+    def _build_reverse_csr(self) -> tuple[array, array, array, array]:
+        n = len(self.node_lat)
+        m = len(self.fwd_targets)
+        counts = array("I", [0]) * n
+        fwd_targets = self.fwd_targets
+        for e in range(m):
+            counts[fwd_targets[e]] += 1
+
+        rev_offsets = array("I", [0]) * (n + 1)
+        acc = 0
+        for i in range(n):
+            rev_offsets[i] = acc
+            acc += counts[i]
+        rev_offsets[n] = acc
+
+        cursor = array("I", rev_offsets[:-1])
+        rev_sources = array("I", [0]) * m
+        rev_lengths = array("f", [0.0]) * m
+        rev_fwd_edge = array("I", [0]) * m
+
+        fwd_offsets = self.fwd_offsets
+        fwd_lengths = self.fwd_lengths
+        for u in range(n):
+            start = fwd_offsets[u]
+            end = fwd_offsets[u + 1]
+            for e in range(start, end):
+                v = fwd_targets[e]
+                pos = cursor[v]
+                cursor[v] = pos + 1
+                rev_sources[pos] = u
+                rev_lengths[pos] = fwd_lengths[e]
+                rev_fwd_edge[pos] = e
+
+        return rev_offsets, rev_sources, rev_lengths, rev_fwd_edge
+
+    def _build_spatial_grid(self) -> dict[tuple[int, int], array]:
+        buckets: dict[tuple[int, int], list[int]] = {}
+        node_lat = self.node_lat
+        node_lon = self.node_lon
+        for idx in range(len(node_lat)):
+            key = (
+                int(math.floor(node_lat[idx] * _GRID_SCALE)),
+                int(math.floor(node_lon[idx] * _GRID_SCALE)),
+            )
+            bucket = buckets.get(key)
+            if bucket is None:
+                buckets[key] = [idx]
+            else:
+                bucket.append(idx)
+        return {k: array("I", v) for k, v in buckets.items()}
+
+    def nearest_node_idx(
+        self,
+        lat: float,
+        lon: float,
+        max_snap_m: float = MAX_SNAP_DISTANCE_METERS,
+    ) -> int:
+        n = len(self.node_lat)
+        if n == 0:
+            raise NodeOutOfRangeError("Đồ thị không có node tọa độ hợp lệ.")
+
+        lat_f = float(lat)
+        lon_f = float(lon)
+        cache_key = None
+        if max_snap_m == MAX_SNAP_DISTANCE_METERS:
+            cache_key = (id(self), round(lat_f, 5), round(lon_f, 5))
+            cached = _COORD_NODE_CACHE.get(cache_key)
+            if cached is not None:
+                _COORD_NODE_CACHE.move_to_end(cache_key)
+                return cached
+
+        cos_lat = math.cos(math.radians(lat_f))
+        node_lat = self.node_lat
+        node_lon = self.node_lon
+        cy = int(math.floor(lat_f * _GRID_SCALE))
+        cx = int(math.floor(lon_f * _GRID_SCALE))
+
+        best_idx = -1
+        best_d2 = _INF
+        grid = self.grid
+
+        # Tìm nhanh theo ô lưới 3x3 (~3.3 km), mở rộng 5x5 nếu thưa
+        for ring in (1, 2):
+            for dy_cell in range(-ring, ring + 1):
+                for dx_cell in range(-ring, ring + 1):
+                    if ring == 2 and abs(dy_cell) <= 1 and abs(dx_cell) <= 1:
+                        continue
+                    bucket = grid.get((cy + dy_cell, cx + dx_cell))
+                    if bucket is None:
+                        continue
+                    for idx in bucket:
+                        dy = node_lat[idx] - lat_f
+                        dx = (node_lon[idx] - lon_f) * cos_lat
+                        d2 = dy * dy + dx * dx
+                        if d2 < best_d2:
+                            best_d2 = d2
+                            best_idx = idx
+            if best_idx >= 0:
+                break
+
+        if best_idx < 0:
+            # Fallback quét toàn bộ nếu điểm quá xa mọi ô lưới
+            for idx in range(n):
+                dy = node_lat[idx] - lat_f
+                dx = (node_lon[idx] - lon_f) * cos_lat
+                d2 = dy * dy + dx * dx
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_idx = idx
+
+        if best_idx < 0:
+            raise NodeOutOfRangeError("Đồ thị không có node tọa độ hợp lệ.")
+
+        if _haversine(lat_f, lon_f, node_lat[best_idx], node_lon[best_idx]) > max_snap_m:
+            raise NodeOutOfRangeError(
+                f"Tọa độ ({lat_f}, {lon_f}) nằm ngoài vùng phủ đồ thị đường bộ (> {max_snap_m}m)."
+            )
+
+        if cache_key is not None:
+            _COORD_NODE_CACHE[cache_key] = best_idx
+            while len(_COORD_NODE_CACHE) > _MAX_COORD_CACHE_SIZE:
+                _COORD_NODE_CACHE.popitem(last=False)
+
+        return best_idx
+
+    def single_source_lengths(self, source_idx: int, undirected: bool = False) -> array:
+        n = len(self.node_lat)
+        dist = array("d", [_INF]) * n
+        dist[source_idx] = 0.0
+        heap: list[tuple[float, int]] = [(0.0, source_idx)]
+
+        fwd_offsets = self.fwd_offsets
+        fwd_targets = self.fwd_targets
+        fwd_lengths = self.fwd_lengths
+        rev_offsets = self.rev_offsets
+        rev_sources = self.rev_sources
+        rev_lengths = self.rev_lengths
+
+        heappop = heapq.heappop
+        heappush = heapq.heappush
+
+        while heap:
+            d, u = heappop(heap)
+            if d > dist[u]:
+                continue
+            start = fwd_offsets[u]
+            end = fwd_offsets[u + 1]
+            for e in range(start, end):
+                v = fwd_targets[e]
+                nd = d + fwd_lengths[e]
+                if nd < dist[v]:
+                    dist[v] = nd
+                    heappush(heap, (nd, v))
+            if undirected:
+                r_start = rev_offsets[u]
+                r_end = rev_offsets[u + 1]
+                for e in range(r_start, r_end):
+                    v = rev_sources[e]
+                    nd = d + rev_lengths[e]
+                    if nd < dist[v]:
+                        dist[v] = nd
+                        heappush(heap, (nd, v))
+
+        return dist
+
+    def shortest_path_indices(
+        self,
+        source_idx: int,
+        target_idx: int,
+        undirected: bool = False,
+    ) -> list[int]:
+        if source_idx == target_idx:
+            return [source_idx]
+
+        n = len(self.node_lat)
+        dist = array("d", [_INF]) * n
+        parent = array("i", [-1]) * n
+        dist[source_idx] = 0.0
+        heap: list[tuple[float, int]] = [(0.0, source_idx)]
+
+        fwd_offsets = self.fwd_offsets
+        fwd_targets = self.fwd_targets
+        fwd_lengths = self.fwd_lengths
+        rev_offsets = self.rev_offsets
+        rev_sources = self.rev_sources
+        rev_lengths = self.rev_lengths
+
+        heappop = heapq.heappop
+        heappush = heapq.heappush
+        found = False
+
+        while heap:
+            d, u = heappop(heap)
+            if d > dist[u]:
+                continue
+            if u == target_idx:
+                found = True
+                break
+            start = fwd_offsets[u]
+            end = fwd_offsets[u + 1]
+            for e in range(start, end):
+                v = fwd_targets[e]
+                nd = d + fwd_lengths[e]
+                if nd < dist[v]:
+                    dist[v] = nd
+                    parent[v] = u
+                    heappush(heap, (nd, v))
+            if undirected:
+                r_start = rev_offsets[u]
+                r_end = rev_offsets[u + 1]
+                for e in range(r_start, r_end):
+                    v = rev_sources[e]
+                    nd = d + rev_lengths[e]
+                    if nd < dist[v]:
+                        dist[v] = nd
+                        parent[v] = u
+                        heappush(heap, (nd, v))
+
+        if not found:
+            raise PathNotFoundError(
+                f"Không có đường đi từ node {source_idx} tới {target_idx}."
+            )
+
+        path: list[int] = []
+        cur = target_idx
+        while cur != -1:
+            path.append(cur)
+            if cur == source_idx:
+                break
+            cur = parent[cur]
+        path.reverse()
+        return path
+
+    def edge_route_segment(
+        self,
+        u_idx: int,
+        v_idx: int,
+    ) -> tuple[float, str | None, list[list[float]]]:
+        best_e = -1
+        best_len = _INF
+        reversed_dir = False
+
+        fwd_offsets = self.fwd_offsets
+        fwd_targets = self.fwd_targets
+        fwd_lengths = self.fwd_lengths
+        for e in range(fwd_offsets[u_idx], fwd_offsets[u_idx + 1]):
+            if fwd_targets[e] == v_idx and fwd_lengths[e] < best_len:
+                best_len = fwd_lengths[e]
+                best_e = e
+
+        if best_e < 0:
+            rev_offsets = self.rev_offsets
+            rev_sources = self.rev_sources
+            rev_lengths = self.rev_lengths
+            rev_fwd_edge = self.rev_fwd_edge
+            for r in range(rev_offsets[u_idx], rev_offsets[u_idx + 1]):
+                if rev_sources[r] == v_idx and rev_lengths[r] < best_len:
+                    best_len = rev_lengths[r]
+                    best_e = rev_fwd_edge[r]
+                    reversed_dir = True
+
+        if best_e < 0:
+            pts = [
+                [round(float(self.node_lat[u_idx]), 6), round(float(self.node_lon[u_idx]), 6)],
+                [round(float(self.node_lat[v_idx]), 6), round(float(self.node_lon[v_idx]), 6)],
+            ]
+            return 0.0, None, pts
+
+        name_idx = self.fwd_names[best_e]
+        street = self.street_names[name_idx] if 0 < name_idx < len(self.street_names) else None
+
+        g_start = self.fwd_geom_offsets[best_e]
+        g_end = self.fwd_geom_offsets[best_e + 1]
+        if g_end > g_start:
+            coords = self.geom_coords
+            pts = [
+                [round(float(coords[k]), 6), round(float(coords[k + 1]), 6)]
+                for k in range(g_start, g_end, 2)
+            ]
+            if reversed_dir:
+                pts.reverse()
+        else:
+            pts = [
+                [round(float(self.node_lat[u_idx]), 6), round(float(self.node_lon[u_idx]), 6)],
+                [round(float(self.node_lat[v_idx]), 6), round(float(self.node_lon[v_idx]), 6)],
+            ]
+
+        return float(best_len), (street or None), pts
+
+    def to_compact_dict(self) -> dict[str, Any]:
+        return {
+            "format": COMPACT_FORMAT_TAG,
+            "node_ids": self.node_ids.tobytes(),
+            "node_lat": self.node_lat.tobytes(),
+            "node_lon": self.node_lon.tobytes(),
+            "fwd_offsets": self.fwd_offsets.tobytes(),
+            "fwd_targets": self.fwd_targets.tobytes(),
+            "fwd_lengths": self.fwd_lengths.tobytes(),
+            "fwd_names": self.fwd_names.tobytes(),
+            "fwd_geom_offsets": self.fwd_geom_offsets.tobytes(),
+            "geom_coords": self.geom_coords.tobytes(),
+            "street_names": self.street_names,
+            "center_lat": self.center_lat,
+            "center_lon": self.center_lon,
+            "radius_m": self.radius_m,
+        }
+
+    @classmethod
+    def from_compact_dict(cls, data: dict[str, Any]) -> CompactRoadGraph:
+        def _arr(typecode: str, raw: bytes) -> array:
+            a = array(typecode)
+            a.frombytes(raw)
+            return a
+
+        return cls(
+            node_ids=_arr("q", data["node_ids"]),
+            node_lat=_arr("f", data["node_lat"]),
+            node_lon=_arr("f", data["node_lon"]),
+            fwd_offsets=_arr("I", data["fwd_offsets"]),
+            fwd_targets=_arr("I", data["fwd_targets"]),
+            fwd_lengths=_arr("f", data["fwd_lengths"]),
+            fwd_names=_arr("I", data["fwd_names"]),
+            fwd_geom_offsets=_arr("I", data["fwd_geom_offsets"]),
+            geom_coords=_arr("f", data["geom_coords"]),
+            street_names=list(data.get("street_names") or [""]),
+            center_lat=float(data.get("center_lat", 21.0285)),
+            center_lon=float(data.get("center_lon", 105.8542)),
+            radius_m=int(data.get("radius_m", OSM_GRAPH_RADIUS_METERS)),
+        )
+
+    @classmethod
+    def from_sources(
+        cls,
+        sources: Iterable[Any],
+        center_lat: float = 21.0285,
+        center_lon: float = 105.8542,
+        radius_m: int = OSM_GRAPH_RADIUS_METERS,
+    ) -> CompactRoadGraph:
+        """Gộp tuần tự một hoặc nhiều đồ thị (`CompactRoadGraph` hoặc `nx.MultiDiGraph`)."""
+        id_to_idx: dict[int, int] = {}
+        node_ids = array("q")
+        node_lat = array("f")
+        node_lon = array("f")
+
+        name_to_idx: dict[str, int] = {"": 0}
+        street_names: list[str] = [""]
+
+        # (u_idx, v_idx) -> (length_m, name_idx, curved_pts_or_None)
+        edge_map: dict[tuple[int, int], tuple[float, int, list[tuple[float, float]] | None]] = {}
+
+        def _get_name_idx(name: str) -> int:
+            if not name:
+                return 0
+            idx = name_to_idx.get(name)
+            if idx is None:
+                idx = len(street_names)
+                name_to_idx[name] = idx
+                street_names.append(name)
+            return idx
+
+        for src in sources:
+            if isinstance(src, CompactRoadGraph):
+                local_map: dict[int, int] = {}
+                for li in range(src.nodes_count):
+                    osm_id = int(src.node_ids[li])
+                    gi = id_to_idx.get(osm_id)
+                    if gi is None:
+                        gi = len(node_ids)
+                        id_to_idx[osm_id] = gi
+                        node_ids.append(osm_id)
+                        node_lat.append(src.node_lat[li])
+                        node_lon.append(src.node_lon[li])
+                    local_map[li] = gi
+
+                for lu in range(src.nodes_count):
+                    gu = local_map[lu]
+                    for e in range(src.fwd_offsets[lu], src.fwd_offsets[lu + 1]):
+                        gv = local_map[src.fwd_targets[e]]
+                        length = float(src.fwd_lengths[e])
+                        key = (gu, gv)
+                        existing = edge_map.get(key)
+                        if existing is not None and existing[0] <= length:
+                            continue
+                        n_idx_local = src.fwd_names[e]
+                        s_name = src.street_names[n_idx_local] if 0 < n_idx_local < len(src.street_names) else ""
+                        g_start = src.fwd_geom_offsets[e]
+                        g_end = src.fwd_geom_offsets[e + 1]
+                        curved = None
+                        if g_end > g_start:
+                            coords = src.geom_coords
+                            curved = [
+                                (float(coords[k]), float(coords[k + 1]))
+                                for k in range(g_start, g_end, 2)
+                            ]
+                        edge_map[key] = (length, _get_name_idx(s_name), curved)
+            else:
+                # Legacy NetworkX MultiDiGraph / DiGraph
+                for nid, data in src.nodes(data=True):
+                    ny = data.get("y")
+                    nx_lon = data.get("x")
+                    if ny is None or nx_lon is None:
+                        continue
+                    osm_id = int(nid)
+                    if osm_id not in id_to_idx:
+                        id_to_idx[osm_id] = len(node_ids)
+                        node_ids.append(osm_id)
+                        node_lat.append(float(ny))
+                        node_lon.append(float(nx_lon))
+
+                for u, v, data in src.edges(data=True):
+                    gu = id_to_idx.get(int(u))
+                    gv = id_to_idx.get(int(v))
+                    if gu is None or gv is None:
+                        continue
+                    length = float(data.get("length", 0.0) or 0.0)
+                    key = (gu, gv)
+                    existing = edge_map.get(key)
+                    if existing is not None and existing[0] <= length:
+                        continue
+                    s_name = _extract_edge_name(data.get("name"))
+                    curved = _extract_curved_points(data.get("geometry"))
+                    edge_map[key] = (length, _get_name_idx(s_name), curved)
+
+            del src
+            gc.collect()
+
+        n = len(node_ids)
+        adj_buckets: list[list[tuple[int, float, int, list[tuple[float, float]] | None]]] = [
+            [] for _ in range(n)
+        ]
+        for (gu, gv), (length, n_idx, curved) in edge_map.items():
+            adj_buckets[gu].append((gv, length, n_idx, curved))
+        edge_map.clear()
+        del edge_map
+
+        fwd_offsets = array("I", [0]) * (n + 1)
+        fwd_targets = array("I")
+        fwd_lengths = array("f")
+        fwd_names = array("I")
+        fwd_geom_offsets = array("I", [0])
+        geom_coords = array("f")
+
+        edge_counter = 0
+        for u in range(n):
+            fwd_offsets[u] = edge_counter
+            for gv, length, n_idx, curved in adj_buckets[u]:
+                fwd_targets.append(gv)
+                fwd_lengths.append(length)
+                fwd_names.append(n_idx)
+                if curved:
+                    for clat, clon in curved:
+                        geom_coords.append(clat)
+                        geom_coords.append(clon)
+                fwd_geom_offsets.append(len(geom_coords))
+                edge_counter += 1
+            adj_buckets[u] = []
+        fwd_offsets[n] = edge_counter
+        del adj_buckets, id_to_idx, name_to_idx
+        gc.collect()
+
+        return cls(
+            node_ids=node_ids,
+            node_lat=node_lat,
+            node_lon=node_lon,
+            fwd_offsets=fwd_offsets,
+            fwd_targets=fwd_targets,
+            fwd_lengths=fwd_lengths,
+            fwd_names=fwd_names,
+            fwd_geom_offsets=fwd_geom_offsets,
+            geom_coords=geom_coords,
+            street_names=street_names,
+            center_lat=center_lat,
+            center_lon=center_lon,
+            radius_m=radius_m,
+        )
 
 
-def serialize_graph_zlib(graph: nx.MultiDiGraph) -> tuple[bytes, int]:
-    """Chuyển đồ thị NetworkX sang nhị phân zlib (trả về bytes_zlib, raw_size_bytes)."""
-    raw = pickle.dumps(graph, protocol=pickle.HIGHEST_PROTOCOL)
+def serialize_graph_zlib(graph: Any) -> tuple[bytes, int]:
+    """Chuyển đồ thị sang nhị phân compact_csr_v1 nén zlib (bytes_zlib, raw_size_bytes)."""
+    if isinstance(graph, CompactRoadGraph):
+        payload = graph.to_compact_dict()
+    elif isinstance(graph, dict) and graph.get("format") == COMPACT_FORMAT_TAG:
+        payload = graph
+    else:
+        compact = CompactRoadGraph.from_sources([graph])
+        payload = compact.to_compact_dict()
+    raw = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
     return zlib.compress(raw, level=6), len(raw)
 
 
-def deserialize_graph_zlib(blob: bytes) -> nx.MultiDiGraph:
-    """Giải nén đồ thị NetworkX từ dữ liệu BYTEA nén zlib trong Neon PostgreSQL."""
+def deserialize_graph_zlib(blob: bytes) -> CompactRoadGraph:
+    """Giải nén đồ thị từ BYTEA nén zlib trong Neon; ưu tiên compact_csr_v1 (không import shapely/osmnx)."""
     raw = zlib.decompress(bytes(blob))
-    return pickle.loads(raw)
+    obj = pickle.loads(raw)
+    del raw
+    if isinstance(obj, CompactRoadGraph):
+        return obj
+    if isinstance(obj, dict) and obj.get("format") == COMPACT_FORMAT_TAG:
+        return CompactRoadGraph.from_compact_dict(obj)
+    # Fallback nếu gặp bản pickle cũ dạng nx.MultiDiGraph — chuyển ngay sang CompactRoadGraph
+    compact = CompactRoadGraph.from_sources([obj])
+    del obj
+    gc.collect()
+    return compact
 
 
-def _load_graphs_from_neon() -> list[nx.MultiDiGraph]:
-    """Nạp toàn bộ đồ thị đường bộ từ bảng osm_graph_caches trên Neon PostgreSQL."""
-    try:
-        from backend import models
-        from backend.database import SessionLocal
-
-        db = SessionLocal()
-        try:
-            rows = (
-                db.query(models.OsmGraphCache)
-                .order_by(models.OsmGraphCache.cache_key.asc())
-                .all()
-            )
-            graphs: list[nx.MultiDiGraph] = []
-            for row in rows:
-                cached = _GRAPH_MEMORY_CACHE.get(row.cache_key)
-                if cached is None:
-                    cached = deserialize_graph_zlib(row.graph_zlib)
-                    _GRAPH_MEMORY_CACHE[row.cache_key] = cached
-                graphs.append(cached)
-            return graphs
-        finally:
-            db.close()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Không đọc được bảng osm_graph_caches từ Neon (%s).", exc)
-        return []
-
-
-def _find_covering_neon_graph(lat: float, lon: float) -> nx.MultiDiGraph | None:
-    """Tìm đồ thị bao phủ tọa độ (lat, lon) trực tiếp trên Neon PostgreSQL."""
+def _iter_neon_graph_rows():
+    """Đọc và giải phóng TỪNG đồ thị một từ bảng osm_graph_caches trên Neon để tránh nhân đôi RAM."""
     try:
         from backend import models
         from backend.database import SessionLocal
@@ -159,35 +697,46 @@ def _find_covering_neon_graph(lat: float, lon: float) -> nx.MultiDiGraph | None:
                     models.OsmGraphCache.center_lon,
                     models.OsmGraphCache.radius_m,
                 )
+                .order_by(models.OsmGraphCache.cache_key.asc())
                 .all()
             )
-            best_row = None
-            best_dist = float("inf")
-            for row_id, c_key, c_lat, c_lon, c_radius in meta_rows:
-                dist_m = _haversine(lat, lon, float(c_lat), float(c_lon))
-                if dist_m <= float(c_radius) * 0.85 and dist_m < best_dist:
-                    best_dist = dist_m
-                    best_row = (row_id, c_key)
-            if best_row is None:
-                return None
-            row_id, c_key = best_row
-            if c_key in _GRAPH_MEMORY_CACHE:
-                return _GRAPH_MEMORY_CACHE[c_key]
-            full_row = (
-                db.query(models.OsmGraphCache)
-                .filter(models.OsmGraphCache.id == row_id)
-                .first()
-            )
-            if full_row is None:
-                return None
-            graph = deserialize_graph_zlib(full_row.graph_zlib)
-            _GRAPH_MEMORY_CACHE[c_key] = graph
-            return graph
+            for row_id, cache_key, c_lat, c_lon, c_radius in meta_rows:
+                blob = (
+                    db.query(models.OsmGraphCache.graph_zlib)
+                    .filter(models.OsmGraphCache.id == row_id)
+                    .scalar()
+                )
+                if not blob:
+                    continue
+                g = deserialize_graph_zlib(blob)
+                g.center_lat = float(c_lat)
+                g.center_lon = float(c_lon)
+                g.radius_m = int(c_radius)
+                del blob
+                logger.debug("Đã nạp tạm đồ thị %s từ Neon (%d nodes).", cache_key, g.nodes_count)
+                yield g
         finally:
             db.close()
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Lỗi tìm đồ thị trên Neon (%s).", exc)
-        return None
+        logger.warning("Không đọc được bảng osm_graph_caches từ Neon (%s).", exc)
+
+
+def _iter_local_pkl_graphs():
+    """Đọc tuần tự từng file cache local để gộp thành CompactRoadGraph mà không giữ bản sao."""
+    if not CACHE_DIR.exists():
+        return
+    for path in sorted(CACHE_DIR.glob("osm_*_*_*m.pkl")):
+        try:
+            with open(path, "rb") as f:
+                obj = pickle.load(f)
+            if isinstance(obj, dict) and obj.get("format") == COMPACT_FORMAT_TAG:
+                yield CompactRoadGraph.from_compact_dict(obj)
+            elif isinstance(obj, CompactRoadGraph):
+                yield obj
+            else:
+                yield obj
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Không thể đọc cache file %s: %s.", path, exc)
 
 
 def _save_graph_to_neon(
@@ -195,17 +744,20 @@ def _save_graph_to_neon(
     lat: float,
     lon: float,
     radius_m: int,
-    graph: nx.MultiDiGraph,
+    graph: Any,
 ) -> None:
-    """Nén zlib và upsert đồ thị đường bộ mới lên bảng osm_graph_caches trên Neon."""
+    """Nén zlib dạng compact_csr_v1 và upsert lên bảng osm_graph_caches trên Neon."""
     try:
         from sqlalchemy.dialects.postgresql import insert as pg_insert
         from backend import models
-        from backend.database import engine, SessionLocal
+        from backend.database import SessionLocal, engine
 
-        compressed, raw_len = serialize_graph_zlib(graph)
-        nodes_count = len(graph.nodes)
-        edges_count = len(graph.edges)
+        compact = graph if isinstance(graph, CompactRoadGraph) else CompactRoadGraph.from_sources(
+            [graph], center_lat=lat, center_lon=lon, radius_m=radius_m
+        )
+        compressed, raw_len = serialize_graph_zlib(compact)
+        nodes_count = compact.nodes_count
+        edges_count = compact.edges_count
 
         if str(engine.url).startswith("postgresql"):
             stmt = pg_insert(models.OsmGraphCache.__table__).values(
@@ -269,7 +821,7 @@ def _save_graph_to_neon(
             finally:
                 db.close()
         logger.info(
-            "Đã lưu đồ thị %s lên Neon PostgreSQL (%d nodes, %d KB zlib).",
+            "Đã lưu đồ thị nén %s lên Neon PostgreSQL (%d nodes, %d KB zlib).",
             cache_key,
             nodes_count,
             round(len(compressed) / 1024),
@@ -278,187 +830,128 @@ def _save_graph_to_neon(
         logger.warning("Không lưu được đồ thị %s lên Neon: %s", cache_key, exc)
 
 
-def load_merged_cached_graph() -> nx.MultiDiGraph | None:
-    """Ghép toàn bộ đồ thị OSM: ưu tiên nạp trực tiếp từ Neon PostgreSQL osm_graph_caches."""
+def load_merged_cached_graph() -> CompactRoadGraph | None:
+    """Ghép toàn bộ đồ thị OSM thành MỘT `CompactRoadGraph` duy nhất trong RAM."""
     global _MERGED_GRAPH
     if _MERGED_GRAPH is not None:
         return _MERGED_GRAPH
 
-    neon_graphs = _load_graphs_from_neon()
-    if neon_graphs:
-        merged = neon_graphs[0] if len(neon_graphs) == 1 else nx.compose_all(neon_graphs)
+    merged = CompactRoadGraph.from_sources(_iter_neon_graph_rows())
+    if merged.nodes_count > 0:
         _MERGED_GRAPH = merged
+        _COORD_NODE_CACHE.clear()
+        gc.collect()
         logger.info(
-            "Đã nạp đồ thị đường bộ tổng hợp từ Neon PostgreSQL (%d nodes, %d edges từ %d vùng).",
-            len(merged.nodes),
-            len(merged.edges),
-            len(neon_graphs),
+            "Đã nạp đồ thị đường bộ nén CSR từ Neon PostgreSQL (%d nodes, %d edges).",
+            merged.nodes_count,
+            merged.edges_count,
         )
         return merged
 
-    if not CACHE_DIR.exists():
-        return None
-    cache_files = sorted(CACHE_DIR.glob("osm_*_*_*m.pkl"))
-    if not cache_files:
-        return None
-    graphs: list[nx.MultiDiGraph] = []
-    for path in cache_files:
-        try:
-            graphs.append(_load_pickle_graph(path))
-        except Exception as exc:
-            logger.warning("Không thể đọc cache file %s: %s.", path, exc)
-    if not graphs:
-        return None
-    merged = graphs[0] if len(graphs) == 1 else nx.compose_all(graphs)
-    _MERGED_GRAPH = merged
-    logger.info(
-        "Đã nạp đồ thị đường bộ tổng hợp từ cache local (%d nodes, %d edges từ %d file cache).",
-        len(merged.nodes),
-        len(merged.edges),
-        len(graphs),
-    )
-    return merged
+    merged_local = CompactRoadGraph.from_sources(_iter_local_pkl_graphs())
+    if merged_local.nodes_count > 0:
+        _MERGED_GRAPH = merged_local
+        _COORD_NODE_CACHE.clear()
+        gc.collect()
+        logger.info(
+            "Đã nạp đồ thị đường bộ nén CSR từ cache local (%d nodes, %d edges).",
+            merged_local.nodes_count,
+            merged_local.edges_count,
+        )
+        return merged_local
+
+    return None
 
 
 def is_merged_graph_ready() -> bool:
-    """Kiểm tra xem đồ thị ghép toàn vùng đã được nạp sẵn vào RAM chưa."""
+    """Kiểm tra xem đồ thị nén toàn vùng đã được nạp sẵn vào RAM chưa."""
     return _MERGED_GRAPH is not None
 
 
-def _get_node_index(graph: nx.MultiDiGraph) -> list[tuple[Any, float, float]]:
-    """Cache danh sách (node_id, lat, lon) theo đồ thị để tìm node gần nhất nhanh."""
-    gid = id(graph)
-    cached = _GRAPH_NODE_INDEX.get(gid)
-    if cached is not None:
-        return cached
-    index: list[tuple[Any, float, float]] = []
-    for node_id, data in graph.nodes(data=True):
-        ny = data.get("y")
-        nx_lon = data.get("x")
-        if ny is not None and nx_lon is not None:
-            index.append((node_id, float(ny), float(nx_lon)))
-    _GRAPH_NODE_INDEX[gid] = index
-    return index
-
-
 def nearest_graph_node(
-    graph: nx.MultiDiGraph,
+    graph: Any,
     lat: float,
     lon: float,
     max_snap_m: float = MAX_SNAP_DISTANCE_METERS,
-) -> Any:
-    """Tìm node gần (lat, lon) nhất trên đồ thị không cần scikit-learn."""
-    cache_key = None
-    if max_snap_m == MAX_SNAP_DISTANCE_METERS:
-        cache_key = (id(graph), round(float(lat), 5), round(float(lon), 5))
-        if cache_key in _COORD_NODE_CACHE:
-            return _COORD_NODE_CACHE[cache_key]
+) -> int:
+    """Tìm chỉ số node gần (lat, lon) nhất trên đồ thị."""
+    if isinstance(graph, CompactRoadGraph):
+        return graph.nearest_node_idx(lat, lon, max_snap_m=max_snap_m)
 
+    # Compatibility fallback for plain NetworkX graphs if ever passed
     cos_lat = math.cos(math.radians(lat))
     best_node = None
     best_lat = 0.0
     best_lon = 0.0
-    best_dist2 = float("inf")
-    for node_id, ny, nx_lon in _get_node_index(graph):
-        dy = ny - lat
-        dx = (nx_lon - lon) * cos_lat
+    best_dist2 = _INF
+    for node_id, data in graph.nodes(data=True):
+        ny = data.get("y")
+        nx_lon = data.get("x")
+        if ny is None or nx_lon is None:
+            continue
+        dy = float(ny) - lat
+        dx = (float(nx_lon) - lon) * cos_lat
         d2 = dy * dy + dx * dx
         if d2 < best_dist2:
             best_dist2 = d2
             best_node = node_id
-            best_lat = ny
-            best_lon = nx_lon
+            best_lat = float(ny)
+            best_lon = float(nx_lon)
     if best_node is None:
-        raise nx.NodeNotFound("Đồ thị không có node toạ độ hợp lệ.")
+        raise NodeOutOfRangeError("Đồ thị không có node tọa độ hợp lệ.")
     if _haversine(lat, lon, best_lat, best_lon) > max_snap_m:
-        raise nx.NodeNotFound(
+        raise NodeOutOfRangeError(
             f"Tọa độ ({lat}, {lon}) nằm ngoài vùng phủ đồ thị đường bộ (> {max_snap_m}m)."
         )
-    if cache_key is not None:
-        _COORD_NODE_CACHE[cache_key] = best_node
     return best_node
 
 
-def load_graph_for_points(points: Sequence[tuple[float, float]]) -> nx.MultiDiGraph:
-    """
-    Ưu tiên đồ thị ghép từ cache nếu tất cả điểm đều nằm trong vùng phủ;
-    nếu không có hoặc ngoài vùng phủ thì tải đồ thị quanh điểm đầu tiên.
-    """
+def _live_osmnx_download_allowed() -> bool:
+    if os.getenv("ENABLE_OSMNX_DOWNLOAD") == "1":
+        return True
+    if os.getenv("RENDER"):
+        return False
+    return os.getenv("DISABLE_OSMNX_DOWNLOAD", "1") != "1"
+
+
+def load_graph_for_points(points: Sequence[tuple[float, float]]) -> CompactRoadGraph:
+    """Dùng `CompactRoadGraph` đã nạp sẵn trong RAM; không giữ nhiều đồ thị rời rạc."""
     merged = load_merged_cached_graph()
     if merged is not None and points:
         try:
             for pt_lat, pt_lon in points:
-                nearest_graph_node(merged, float(pt_lat), float(pt_lon))
+                merged.nearest_node_idx(float(pt_lat), float(pt_lon))
             return merged
-        except nx.NodeNotFound:
+        except NodeOutOfRangeError:
             pass
+
+    if not _live_osmnx_download_allowed():
+        raise NodeOutOfRangeError("Tọa độ nằm ngoài vùng phủ cache OSM (đã tắt tải trực tiếp OSMnx để tiết kiệm RAM).")
+
     if points:
-        return _load_graph(float(points[0][0]), float(points[0][1]))
-    return _load_graph(21.0285, 105.8542)
+        lat, lon = float(points[0][0]), float(points[0][1])
+    else:
+        lat, lon = 21.0285, 105.8542
 
-
-def _load_graph(
-    lat: float,
-    lon: float,
-    radius_m: int = OSM_GRAPH_RADIUS_METERS,
-) -> nx.MultiDiGraph:
-    """
-    Tải đồ thị mạng lưới đường bộ: ưu tiên RAM -> Neon PostgreSQL -> file .pkl -> OSMnx.
-    """
-    cache_filename = f"osm_{round(lat, 3)}_{round(lon, 3)}_{radius_m}m.pkl"
-    if cache_filename in _GRAPH_MEMORY_CACHE:
-        return _GRAPH_MEMORY_CACHE[cache_filename]
-
-    # 1. Kiểm tra đồ thị bao phủ trên Neon PostgreSQL
-    neon_graph = _find_covering_neon_graph(lat, lon)
-    if neon_graph is not None:
-        logger.info("Đã nạp OSMnx graph bao phủ (%s, %s) từ Neon PostgreSQL.", lat, lon)
-        return neon_graph
-
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_filepath = CACHE_DIR / cache_filename
-
-    # 2. Kiểm tra cache local khớp trực tiếp hoặc file cache bao phủ vùng
-    candidate_paths = [cache_filepath] if cache_filepath.exists() else []
-    covering = _find_covering_cached_graph(lat, lon)
-    if covering is not None and covering not in candidate_paths:
-        candidate_paths.append(covering)
-
-    for candidate in candidate_paths:
-        try:
-            graph = _load_pickle_graph(candidate)
-            logger.info("Đã tải thành công OSMnx graph từ cache local: %s", candidate)
-            return graph
-        except Exception as exc:
-            logger.warning("Không thể đọc cache file %s: %s.", candidate, exc)
-
-    # 3. Tải trực tiếp từ OSMnx nếu chưa có cache
     import osmnx as ox
 
     logger.info("Đang tải mạng lưới đường bộ từ OpenStreetMap xung quanh (%s, %s)...", lat, lon)
-    graph = ox.graph_from_point(
+    raw_graph = ox.graph_from_point(
         (lat, lon),
-        dist=radius_m,
+        dist=OSM_GRAPH_RADIUS_METERS,
         network_type=ROAD_NETWORK_TYPE,
         simplify=True,
     )
+    compact = CompactRoadGraph.from_sources([raw_graph], center_lat=lat, center_lon=lon)
+    del raw_graph
+    gc.collect()
 
-    # 4. Đẩy lên Neon PostgreSQL + lưu bản sao cache local + memory cache
-    _GRAPH_MEMORY_CACHE[cache_filename] = graph
-    _save_graph_to_neon(cache_filename, lat, lon, radius_m, graph)
-    try:
-        with open(cache_filepath, "wb") as f:
-            pickle.dump(graph, f, protocol=pickle.HIGHEST_PROTOCOL)
-        _GRAPH_MEMORY_CACHE[str(cache_filepath.resolve())] = graph
-        logger.info("Đã lưu OSMnx graph vào cache file: %s", cache_filepath)
-    except Exception as exc:
-        logger.warning("Không thể lưu cache file %s: %s", cache_filepath, exc)
-
-    return graph
+    cache_filename = f"osm_{round(lat, 3)}_{round(lon, 3)}_{OSM_GRAPH_RADIUS_METERS}m.pkl"
+    _save_graph_to_neon(cache_filename, lat, lon, OSM_GRAPH_RADIUS_METERS, compact)
+    return compact
 
 
 def _validate_coordinates(latitude: float, longitude: float) -> None:
-    """Kiểm tra tính hợp lệ của tọa độ địa lý (Lat: -90 đến 90, Lon: -180 đến 180)."""
     if not -90.0 <= latitude <= 90.0:
         raise ValueError("Latitude (vĩ độ) phải nằm trong khoảng từ -90 đến 90.")
     if not -180.0 <= longitude <= 180.0:
@@ -466,20 +959,17 @@ def _validate_coordinates(latitude: float, longitude: float) -> None:
 
 
 def _get_branch_attr(branch: Any, attr: str, default: Any = None) -> Any:
-    """Hàm bổ trợ lấy thuộc tính từ đối tượng ORM/Pydantic hoặc Dict."""
     if isinstance(branch, dict):
         return branch.get(attr, default)
     return getattr(branch, attr, default)
 
 
 def _get_active_branches(branches: Sequence[Any]) -> list[Any]:
-    """Lọc danh sách các chi nhánh đang hoạt động có tọa độ hợp lệ."""
     active_branches = []
     for branch in branches:
         is_active = _get_branch_attr(branch, "is_active", True)
         if not is_active:
             continue
-
         try:
             lat = float(_get_branch_attr(branch, "latitude"))
             lon = float(_get_branch_attr(branch, "longitude"))
@@ -488,7 +978,6 @@ def _get_active_branches(branches: Sequence[Any]) -> list[Any]:
         except (TypeError, ValueError):
             branch_id = _get_branch_attr(branch, "id", "unknown")
             logger.warning("Bỏ qua chi nhánh %s do tọa độ không hợp lệ.", branch_id)
-
     return active_branches
 
 
@@ -498,42 +987,18 @@ async def find_nearest_branches(
     branches: Sequence[Any],
     limit: int = MAX_NEARBY_BRANCHES,
 ) -> list[dict[str, Any]]:
-    """
-    Tìm danh sách các chi nhánh gần nhất theo khoảng cách di chuyển thực tế.
-
-    Sử dụng Dijkstra trên đồ thị OSMnx/NetworkX. Nếu không thể tải đồ thị,
-    toàn bộ kết quả sẽ fallback sang Haversine. Nếu chỉ một chi nhánh
-    không có node hoặc không có đường đi, chỉ chi nhánh đó fallback.
-
-    Args:
-        customer_lat: Vĩ độ của khách hàng.
-        customer_lon: Kinh độ của khách hàng.
-        branches: Danh sách chi nhánh (Đối tượng Model/Dict).
-        limit: Số lượng chi nhánh tối đa cần trả về (Mặc định: 5).
-
-    Returns:
-        Danh sách dict chứa đối tượng chi nhánh và khoảng cách distance_m
-        tính theo mét, được sắp xếp tăng dần theo khoảng cách.
-
-    Raises:
-        ValueError: Nếu limit không nằm trong khoảng từ 1 đến 5.
-    """
+    """Tìm danh sách các chi nhánh gần nhất bằng Dijkstra trên `CompactRoadGraph`."""
     _validate_coordinates(customer_lat, customer_lon)
-
     if not 1 <= limit <= MAX_NEARBY_BRANCHES:
-        raise ValueError(
-            f"limit phải nằm trong khoảng từ 1 đến {MAX_NEARBY_BRANCHES}."
-        )
+        raise ValueError(f"limit phải nằm trong khoảng từ 1 đến {MAX_NEARBY_BRANCHES}.")
 
     active_branches = _get_active_branches(branches)
-
     if not active_branches:
         return []
 
     results: list[dict[str, Any]] = []
 
     try:
-        # Nếu đồ thị ghép đã sẵn trong RAM thì dùng ngay; ngược lại tải trong thread riêng.
         if is_merged_graph_ready():
             graph = load_graph_for_points([(customer_lat, customer_lon)])
         else:
@@ -541,126 +1006,53 @@ async def find_nearest_branches(
                 load_graph_for_points,
                 [(customer_lat, customer_lon)],
             )
-
-        # Lỗi tại đây nghĩa là graph không khả dụng -> fallback toàn bộ.
-        customer_node = nearest_graph_node(
-            graph,
-            customer_lat,
-            customer_lon,
-        )
-
+        customer_node = graph.nearest_node_idx(customer_lat, customer_lon)
     except Exception as exc:
         logger.warning(
-            "Không thể tải hoặc xác định node khách hàng từ OSMnx "
-            "(%s). Sử dụng Haversine cho toàn bộ chi nhánh.",
+            "Không dùng được đồ thị đường bộ (%s). Fallback Haversine.",
             exc,
         )
-
         for branch in active_branches:
             b_lat = float(_get_branch_attr(branch, "latitude"))
             b_lon = float(_get_branch_attr(branch, "longitude"))
-            h_dist = _haversine(
-                customer_lat,
-                customer_lon,
-                b_lat,
-                b_lon,
-            )
             results.append(
                 {
                     "branch": branch,
-                    "distance_m": round(h_dist, 1),
+                    "distance_m": round(_haversine(customer_lat, customer_lon, b_lat, b_lon), 1),
                 }
             )
-
         results.sort(key=lambda item: item["distance_m"])
         return results[:limit]
 
-    # Graph đã tải thành công. Chạy Dijkstra 1 lần từ vị trí khách để lấy khoảng cách đường bộ tới mọi node.
-    directed_lengths = nx.single_source_dijkstra_path_length(
-        graph,
-        source=customer_node,
-        weight="length",
-    )
-    undirected_lengths: dict[Any, float] | None = None
+    directed_lengths = graph.single_source_lengths(customer_node, undirected=False)
+    undirected_lengths: array | None = None
 
     for branch in active_branches:
         b_lat = float(_get_branch_attr(branch, "latitude"))
         b_lon = float(_get_branch_attr(branch, "longitude"))
-
-        # 1. Tính khoảng cách Haversine sơ bộ
-        h_dist = _haversine(
-            customer_lat,
-            customer_lon,
-            b_lat,
-            b_lon,
-        )
+        h_dist = _haversine(customer_lat, customer_lon, b_lat, b_lon)
 
         try:
-            branch_node = nearest_graph_node(
-                graph,
-                b_lat,
-                b_lon,
-            )
-
-            distance_m = directed_lengths.get(branch_node)
-            if distance_m is None:
-                # Dự phòng 1: Nếu đường 1 chiều bị cắt cụt do biên đồ thị hoặc không có đường có hướng,
-                # thử Dijkstra trên đồ thị vô hướng
+            branch_node = graph.nearest_node_idx(b_lat, b_lon)
+            distance_m = directed_lengths[branch_node]
+            if not math.isfinite(distance_m):
                 if undirected_lengths is None:
-                    undirected_graph = graph.to_undirected(as_view=True)
-                    undirected_lengths = nx.single_source_dijkstra_path_length(
-                        undirected_graph,
-                        source=customer_node,
-                        weight="length",
-                    )
-                distance_m = undirected_lengths.get(branch_node)
-
-            if distance_m is None:
-                raise nx.NetworkXNoPath(f"Không có đường đi tới node {branch_node}")
-
-            results.append(
-                {
-                    "branch": branch,
-                    "distance_m": round(float(distance_m), 1),
-                }
-            )
-
-        except (nx.NetworkXNoPath, nx.NodeNotFound) as exc:
-            # Dự phòng 2: Nếu cả đồ thị vô hướng cũng không có đường đi (hòn đảo độc lập)
-            # -> Fallback sang Haversine một cách êm ái
-            logger.info(
-                "Chi nhánh %s không có đường Dijkstra nối tới (%s). Sử dụng khoảng cách Haversine.",
-                _get_branch_attr(branch, "id", "unknown"),
-                exc,
-            )
-
-            results.append(
-                {
-                    "branch": branch,
-                    "distance_m": round(h_dist, 1),
-                }
-            )
-
-        except Exception as exc:
-            # Lỗi bất thường của riêng branch cũng không làm mất Dijkstra
-            # của các branch còn lại.
+                    undirected_lengths = graph.single_source_lengths(customer_node, undirected=True)
+                distance_m = undirected_lengths[branch_node]
+            if not math.isfinite(distance_m):
+                raise PathNotFoundError("Không có đường nối tới chi nhánh.")
+            results.append({"branch": branch, "distance_m": round(float(distance_m), 1)})
+        except (NodeOutOfRangeError, PathNotFoundError):
+            results.append({"branch": branch, "distance_m": round(h_dist, 1)})
+        except Exception as exc:  # noqa: BLE001
             logger.warning(
-                "Lỗi xử lý Dijkstra cho branch %s (%s). "
-                "Fallback Haversine cho branch này.",
+                "Lỗi xử lý Dijkstra cho branch %s (%s). Fallback Haversine.",
                 _get_branch_attr(branch, "id", "unknown"),
                 exc,
             )
+            results.append({"branch": branch, "distance_m": round(h_dist, 1)})
 
-            results.append(
-                {
-                    "branch": branch,
-                    "distance_m": round(h_dist, 1),
-                }
-            )
-
-    # Sắp xếp danh sách kết quả tăng dần theo distance_m.
     results.sort(key=lambda item: item["distance_m"])
-
     return results[:limit]
 
 
@@ -670,11 +1062,7 @@ async def find_group_midpoint_branches(
     mode: str = "min_max",
     limit: int = 5,
 ) -> list[dict[str, Any]]:
-    """
-    #4 Điểm hẹn tối ưu cho nhóm bạn (Multi-source Dijkstra):
-    Tính khoảng cách đường bộ từ TẤT CẢ vị trí thành viên tới từng chi nhánh,
-    xếp hạng sao cho quãng đường xa nhất nhỏ nhất (min-max) hoặc tổng ngắn nhất.
-    """
+    """Multi-source Dijkstra trên `CompactRoadGraph` tìm điểm hẹn công bằng nhất cho nhóm."""
     if len(origins) < 2:
         raise ValueError("Cần ít nhất 2 điểm xuất phát để tìm điểm hẹn nhóm.")
 
@@ -682,11 +1070,10 @@ async def find_group_midpoint_branches(
     if not active_branches:
         return []
 
-    graph = None
-    undirected_graph = None
-    origin_directed_lengths: list[dict[Any, float] | None] = []
-    origin_undirected_lengths: list[dict[Any, float] | None] = [None] * len(origins)
-    origin_nodes: list[Any] = [None] * len(origins)
+    graph: CompactRoadGraph | None = None
+    origin_directed_lengths: list[array | None] = []
+    origin_undirected_lengths: list[array | None] = [None] * len(origins)
+    origin_nodes: list[int | None] = [None] * len(origins)
 
     try:
         points = [(float(lat), float(lon)) for lat, lon in origins]
@@ -697,47 +1084,45 @@ async def find_group_midpoint_branches(
 
         for idx, (olat, olon) in enumerate(points):
             try:
-                node = nearest_graph_node(graph, olat, olon)
-                origin_nodes[idx] = node
+                node_idx = graph.nearest_node_idx(olat, olon)
+                origin_nodes[idx] = node_idx
                 origin_directed_lengths.append(
-                    nx.single_source_dijkstra_path_length(graph, source=node, weight="length")
+                    graph.single_source_lengths(node_idx, undirected=False)
                 )
             except Exception:
                 origin_directed_lengths.append(None)
     except Exception as exc:
-        logger.warning("Không thể tải đồ thị cho multi-source Dijkstra (%s), dùng Haversine.", exc)
+        logger.warning("Không dùng được đồ thị cho multi-source Dijkstra (%s), dùng Haversine.", exc)
         origin_directed_lengths = [None] * len(origins)
 
     scored_results: list[dict[str, Any]] = []
     for branch in active_branches:
         b_lat = float(_get_branch_attr(branch, "latitude"))
         b_lon = float(_get_branch_attr(branch, "longitude"))
-        b_node = None
+        b_node: int | None = None
         if graph is not None:
             try:
-                b_node = nearest_graph_node(graph, b_lat, b_lon)
+                b_node = graph.nearest_node_idx(b_lat, b_lon)
             except Exception:
                 b_node = None
 
         member_dists_m: list[float] = []
         for idx, (olat, olon) in enumerate(origins):
-            d_m = None
-            d_map = origin_directed_lengths[idx]
-            if d_map is not None and b_node is not None:
-                d_m = d_map.get(b_node)
-                if d_m is None and origin_nodes[idx] is not None and graph is not None:
+            d_m: float | None = None
+            d_arr = origin_directed_lengths[idx]
+            if d_arr is not None and b_node is not None and graph is not None:
+                cand = float(d_arr[b_node])
+                if not math.isfinite(cand) and origin_nodes[idx] is not None:
                     if origin_undirected_lengths[idx] is None:
-                        if undirected_graph is None:
-                            undirected_graph = graph.to_undirected(as_view=True)
-                        origin_undirected_lengths[idx] = nx.single_source_dijkstra_path_length(
-                            undirected_graph,
-                            source=origin_nodes[idx],
-                            weight="length",
+                        origin_undirected_lengths[idx] = graph.single_source_lengths(
+                            origin_nodes[idx], undirected=True
                         )
-                    d_m = origin_undirected_lengths[idx].get(b_node)
+                    cand = float(origin_undirected_lengths[idx][b_node])
+                if math.isfinite(cand):
+                    d_m = cand
             if d_m is None:
                 d_m = _haversine(float(olat), float(olon), b_lat, b_lon)
-            member_dists_m.append(float(d_m))
+            member_dists_m.append(d_m)
 
         member_kms = [round(d / 1000.0, 2) for d in member_dists_m]
         member_mins = [max(1, round((d / 1000.0) / 30.0 * 60)) for d in member_dists_m]

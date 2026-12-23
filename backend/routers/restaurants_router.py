@@ -110,9 +110,14 @@ def list_restaurants(
     restaurants = (
         db.query(models.Restaurant).order_by(models.Restaurant.id).limit(limit).all()
     )
+    first_branch_map = dict(
+        db.query(models.Branch.restaurant_id, func.min(models.Branch.id))
+        .group_by(models.Branch.restaurant_id)
+        .all()
+    )
     results: list[schemas.RestaurantImageResponse] = []
     for item in restaurants:
-        primary_branch_id = item.branches[0].id if item.branches else item.id
+        primary_branch_id = first_branch_map.get(item.id) or item.id
         primary, fallback, photos = gmaps_photo_service.get_cached_branch_media(int(primary_branch_id))
         results.append(
             schemas.RestaurantImageResponse(

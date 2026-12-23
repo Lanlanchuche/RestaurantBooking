@@ -16,9 +16,9 @@ import logging
 import math
 from typing import Any
 
-import networkx as nx
-
 from backend.services.dijkstra_service import (
+    CompactRoadGraph,
+    PathNotFoundError,
     _haversine,
     is_merged_graph_ready,
     load_graph_for_points,
@@ -60,7 +60,7 @@ def _bearing_label(lat1: float, lon1: float, lat2: float, lon2: float) -> str:
     return "Bắc"
 
 
-def _street_name(graph: nx.MultiDiGraph, u: int, v: int) -> str | None:
+def _street_name(graph: Any, u: Any, v: Any) -> str | None:
     """Lấy tên đường của cạnh nếu có."""
 
     try:
@@ -121,8 +121,74 @@ def _fallback_route(
     }
 
 
+def _compute_route_from_compact_graph(
+    graph: CompactRoadGraph,
+    from_lat: float,
+    from_lng: float,
+    to_lat: float,
+    to_lng: float,
+    straight_m: float,
+) -> dict[str, Any]:
+    """Dựng lộ trình và hình học đường phố thực tế trực tiếp từ `CompactRoadGraph`."""
+    origin = graph.nearest_node_idx(from_lat, from_lng)
+    target = graph.nearest_node_idx(to_lat, to_lng)
+
+    try:
+        node_indices = graph.shortest_path_indices(origin, target, undirected=False)
+    except PathNotFoundError:
+        node_indices = graph.shortest_path_indices(origin, target, undirected=True)
+
+    geometry: list[list[float]] = []
+    steps: list[dict[str, Any]] = []
+    total_m = 0.0
+
+    for u_idx, v_idx in zip(node_indices, node_indices[1:]):
+        length, street, seg_points = graph.edge_route_segment(u_idx, v_idx)
+        total_m += length
+
+        for pt in seg_points:
+            if not geometry or geometry[-1] != pt:
+                geometry.append(pt)
+
+        if not street and length < 30.0 and steps:
+            steps[-1]["distance_m"] = round(steps[-1]["distance_m"] + length)
+            continue
+
+        instruction = (
+            f"Đi theo đường {street}" if street else "Tiếp tục theo tuyến đường"
+        )
+        if steps and steps[-1]["instruction"] == instruction:
+            steps[-1]["distance_m"] = round(steps[-1]["distance_m"] + length)
+        else:
+            steps.append({"instruction": instruction, "distance_m": round(length)})
+
+    if len(geometry) < 2:
+        geometry = [
+            [round(float(graph.node_lat[idx]), 6), round(float(graph.node_lon[idx]), 6)]
+            for idx in node_indices
+        ]
+
+    if len(geometry) > 400:
+        step = max(1, len(geometry) // 400)
+        sampled = geometry[::step]
+        if sampled[-1] != geometry[-1]:
+            sampled.append(geometry[-1])
+        geometry = sampled
+
+    if total_m <= 0:
+        total_m = straight_m
+
+    return {
+        "source": "osmnx-dijkstra",
+        "distance_km": round(total_m / 1000.0, 2),
+        "duration_minutes": max(1, round(total_m / 1000.0 / AVERAGE_SPEED_KMH * 60)),
+        "geometry": geometry,
+        "steps": steps[:18],
+    }
+
+
 def _compute_route_from_graph(
-    graph: nx.MultiDiGraph,
+    graph: Any,
     from_lat: float,
     from_lng: float,
     to_lat: float,
@@ -130,6 +196,13 @@ def _compute_route_from_graph(
     straight_m: float,
 ) -> dict[str, Any]:
     """Dựng lộ trình và hình học đường phố thực tế từ đồ thị đã tải."""
+    if isinstance(graph, CompactRoadGraph):
+        return _compute_route_from_compact_graph(
+            graph, from_lat, from_lng, to_lat, to_lng, straight_m
+        )
+
+    import networkx as nx
+
     origin = nearest_graph_node(graph, from_lat, from_lng)
     target = nearest_graph_node(graph, to_lat, to_lng)
 

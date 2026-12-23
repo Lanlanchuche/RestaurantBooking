@@ -1365,36 +1365,9 @@ async function loadHomeRestaurantImages() {
 const _hydratedBranchPhotoIds = new Set();
 
 async function hydrateVisibleCardPhotos(branchesList) {
-    const missing = (Array.isArray(branchesList) ? branchesList : []).filter(
-        (b) =>
-            b &&
-            b.id &&
-            !(Array.isArray(b.photos) && b.photos.length) &&
-            !_hydratedBranchPhotoIds.has(Number(b.id))
-    );
-    if (!missing.length) return;
-
-    await Promise.allSettled(
-        missing.map(async (branch) => {
-            const bid = Number(branch.id);
-            _hydratedBranchPhotoIds.add(bid);
-            try {
-                const data = await api.get(`/restaurants/branch/${bid}/photos?limit=5`);
-                const photos = data && Array.isArray(data.photos) ? data.photos.filter(Boolean) : [];
-                if (!photos.length) return;
-                branch.photos = photos;
-                branch.image_url = photos[0];
-                if (data.fallback_image_url) branch.fallback_image_url = data.fallback_image_url;
-                document
-                    .querySelectorAll(`[data-branch-id="${bid}"] img`)
-                    .forEach((imgEl) => {
-                        imgEl.src = homeResolveImageSrc(photos[0]);
-                    });
-            } catch {
-                // Giữ ảnh fallback hiện tại
-            }
-        })
-    );
+    // /api/customer/branches đã gắn toàn bộ ảnh Google Maps cache từ Neon + fallback_image_url;
+    // không gọi thêm 12 request /photos mỗi lần chuyển trang để tránh quá tải backend trên Render.
+    return;
 }
 
 function updateHomeBranchCounts(total) {

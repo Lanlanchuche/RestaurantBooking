@@ -38,7 +38,9 @@ async def websocket_endpoint(websocket: WebSocket, restaurant_id: int, token: st
             data = await websocket.receive_text()
             if _is_ping(data):
                 await websocket.send_text("pong")
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, Exception):  # noqa: BLE001
+        pass
+    finally:
         manager.disconnect(websocket, restaurant_id)
 
 
@@ -51,7 +53,9 @@ async def branch_floor_ws(websocket: WebSocket, branch_id: int):
             data = await websocket.receive_text()
             if _is_ping(data):
                 await websocket.send_text("pong")
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, Exception):  # noqa: BLE001
+        pass
+    finally:
         manager.disconnect_branch(websocket, branch_id)
 
 
@@ -68,5 +72,7 @@ async def customer_waitlist_ws(websocket: WebSocket, user_id: int, token: str = 
             data = await websocket.receive_text()
             if _is_ping(data):
                 await websocket.send_text("pong")
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, Exception):  # noqa: BLE001
+        pass
+    finally:
         manager.disconnect_user(websocket, user_id)

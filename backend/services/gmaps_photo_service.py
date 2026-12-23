@@ -14,8 +14,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -77,10 +79,19 @@ FALLBACK_POOL: list[str] = [
 ]
 
 # branch_id -> {"photos": list[str], "updated_at": float}
-_PHOTO_CACHE: dict[int, dict[str, Any]] = {}
+_PHOTO_CACHE: OrderedDict[int, dict[str, Any]] = OrderedDict()
+_MAX_PHOTO_CACHE_ENTRIES = 2500
 _CACHE_LOADED = False
 _CACHE_MTIME: float = 0.0
 _FETCH_SEMAPHORE = asyncio.Semaphore(2)
+
+
+def _put_photo_cache(branch_id: int, entry: dict[str, Any]) -> None:
+    bid = int(branch_id)
+    _PHOTO_CACHE[bid] = entry
+    _PHOTO_CACHE.move_to_end(bid)
+    while len(_PHOTO_CACHE) > _MAX_PHOTO_CACHE_ENTRIES:
+        _PHOTO_CACHE.popitem(last=False)
 
 
 def fallback_photo_for_branch(branch_id: int) -> str:
@@ -164,7 +175,7 @@ def load_photo_cache() -> dict[int, dict[str, Any]]:
                     bucket.append(norm)
             for bid, urls in grouped.items():
                 if urls:
-                    _PHOTO_CACHE[bid] = {"photos": urls, "updated_at": now_ts}
+                    _put_photo_cache(bid, {"photos": urls, "updated_at": now_ts})
             if grouped:
                 logger.info(
                     "Đã nạp %d chi nhánh (%d ảnh) từ Neon PostgreSQL restaurant_photos.",
@@ -201,10 +212,13 @@ def load_photo_cache() -> dict[int, dict[str, Any]]:
                             seen.add(norm)
                             photos.append(norm)
                     if photos:
-                        _PHOTO_CACHE[bid] = {
-                            "photos": photos[:MAX_PHOTOS],
-                            "updated_at": float(entry.get("updated_at") or now_ts),
-                        }
+                        _put_photo_cache(
+                            bid,
+                            {
+                                "photos": photos[:MAX_PHOTOS],
+                                "updated_at": float(entry.get("updated_at") or now_ts),
+                            },
+                        )
             _CACHE_MTIME = mtime
         except Exception as exc:  # noqa: BLE001
             logger.warning("Không đọc được cache ảnh Google Maps (%s): %s", CACHE_FILE, exc)
@@ -297,10 +311,13 @@ def set_cached_photos(branch_id: int, photos: list[str], persist: bool = False) 
             clean.append(norm)
     if not clean:
         return
-    _PHOTO_CACHE[int(branch_id)] = {
-        "photos": clean[:MAX_PHOTOS],
-        "updated_at": time.time(),
-    }
+    _put_photo_cache(
+        int(branch_id),
+        {
+            "photos": clean[:MAX_PHOTOS],
+            "updated_at": time.time(),
+        },
+    )
     if persist:
         persist_branch_photos_to_db(int(branch_id), clean[:MAX_PHOTOS])
         save_photo_cache()
@@ -408,17 +425,24 @@ async def get_or_fetch_branch_photos(
     limit: int = MAX_PHOTOS,
     persist_cache: bool = True,
 ) -> list[str]:
-    """Lấy ảnh thật trực tuyến từ Google Maps cho 1 chi nhánh, ưu tiên cache RAM."""
+    """Lấy ảnh thật trực tuyến từ cache RAM/Neon; tắt scrape/Playwright trong web server để tránh OOM."""
     _ensure_loaded()
     bid = int(branch_id)
     now = time.time()
     entry = _PHOTO_CACHE.get(bid)
     if entry and (now - float(entry.get("updated_at") or 0)) < CACHE_TTL_SECONDS:
-        cached_photos = list(entry.get("photos") or [])
-        if len(cached_photos) >= min(2, limit):
-            return cached_photos[:limit]
+        _PHOTO_CACHE.move_to_end(bid)
+        return list(entry.get("photos") or [])[:limit]
 
     existing = list(entry.get("photos") or []) if entry else []
+    live_scrape_enabled = os.getenv("ENABLE_LIVE_GMAPS_SCRAPE") == "1"
+    playwright_enabled = os.getenv("ENABLE_PLAYWRIGHT_SCRAPER") == "1"
+
+    if not live_scrape_enabled:
+        # Không gọi Google Maps HTML hay mở Chromium trong tiến trình web (chống OOM trên Render 512MB).
+        _put_photo_cache(bid, {"photos": existing[:MAX_PHOTOS], "updated_at": now})
+        return existing[:limit]
+
     queries = [
         f"https://www.google.com/maps/search/{quote(f'{name}, {address}')}?hl=vi&gl=vn",
         f"https://www.google.com/search?tbm=map&hl=vi&gl=vn&q={quote(f'{name} {address}')}",
@@ -462,7 +486,7 @@ async def get_or_fetch_branch_photos(
         except Exception as exc:  # noqa: BLE001
             logger.warning("Không lấy được ảnh Google Maps online cho branch %s: %s", bid, exc)
 
-        if len(fetched) < 1 and not captcha_hit:
+        if len(fetched) < 1 and not captcha_hit and playwright_enabled:
             for u in await _fetch_photos_playwright(name, address, limit=limit):
                 if u not in seen:
                     seen.add(u)
@@ -470,13 +494,16 @@ async def get_or_fetch_branch_photos(
                 if len(fetched) >= limit:
                     break
 
-    if fetched:
-        _PHOTO_CACHE[bid] = {
+    # Luôn cache cả kết quả rỗng để không scrape lặp lại vô hạn.
+    _put_photo_cache(
+        bid,
+        {
             "photos": fetched[:MAX_PHOTOS],
             "updated_at": time.time(),
-        }
-        if persist_cache:
-            persist_branch_photos_to_db(bid, fetched[:MAX_PHOTOS])
-            save_photo_cache()
+        },
+    )
+    if fetched and persist_cache:
+        persist_branch_photos_to_db(bid, fetched[:MAX_PHOTOS])
+        save_photo_cache()
 
     return fetched[:limit]
