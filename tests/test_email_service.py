@@ -180,6 +180,8 @@ def test_send_booking_received_sends_to_customer_and_restaurant(
     assert "Đơn đặt bàn mới cần xác nhận" in restaurant_mail["subject"]
     assert "17:00" in customer_mail["html"]
     assert "TR-000042-ABCD" in customer_mail["html"]
+    assert "api.qrserver.com/v1/create-qr-code" in customer_mail["html"]
+    assert "Georgia" not in customer_mail["html"]
     assert "Cạnh cửa sổ / ban công" in customer_mail["html"]
     assert "1 Tràng Tiền" in customer_mail["html"]
     assert "Bàn gần cửa sổ" in restaurant_mail["html"]

@@ -829,8 +829,8 @@ class EmailService:
                                                 text-transform:uppercase; color:#b08d57;">
                                         TableReserve
                                     </div>
-                                    <h2 style="margin:10px 0 0; font-family:Georgia,'Times New Roman',serif;
-                                               font-size:23px; line-height:1.35; color:#7c2d2d;">
+                                    <h2 style="margin:10px 0 0; font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+                                               font-size:23px; font-weight:700; line-height:1.35; color:#7c2d2d;">
                                         {self._escape(title)}
                                     </h2>
                                 </td>
@@ -926,13 +926,17 @@ class EmailService:
             rows += self._row("Mã Check-in QR", checkin_code)
         return rows
 
-    def _qr_ticket_block(self, reservation) -> str:
-        """Khối hiển thị vé QR trực tiếp trong email xác nhận để khách quét tại quán."""
+    def _qr_ticket_block(self, reservation, note: str | None = None) -> str:
+        """Khối hiển thị vé QR trực tiếp trong email để khách quét tại quán."""
         checkin_code = (getattr(reservation, "checkin_code", None) or "").strip()
         if not checkin_code:
             return ""
         qr_data = urllib.parse.quote(checkin_code, safe="")
-        qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data={qr_data}"
+        qr_url = (
+            "https://api.qrserver.com/v1/create-qr-code/"
+            f"?size=180x180&margin=10&format=png&data={qr_data}"
+        )
+        note_text = note or "Đưa mã này cho lễ tân quét khi tới quán để check-in & cộng điểm thưởng."
         return (
             '<div style="margin:18px 0 6px; padding:16px; text-align:center; '
             'background-color:#faf6f0; border:1px dashed #c8a97e; border-radius:12px;">'
@@ -948,7 +952,7 @@ class EmailService:
             f"{self._escape(checkin_code)}"
             "</div>"
             '<div style="margin-top:4px; font-size:12px; color:#8a7f76;">'
-            "Đưa mã này cho lễ tân quét khi tới quán để check-in &amp; cộng điểm thưởng."
+            f"{self._escape(note_text)}"
             "</div>"
             "</div>"
         )
@@ -1309,7 +1313,11 @@ class EmailService:
                 "yêu cầu đặt bàn của bạn đang chờ nhà hàng xác nhận.</p>"
                 + self._branch_rows(branch)
                 + booking_rows
-                + self._row("Trạng thái", "⏳ Đang chờ xác nhận"),
+                + self._row("Trạng thái", "⏳ Đang chờ xác nhận")
+                + self._qr_ticket_block(
+                    reservation,
+                    note="Lưu lại mã QR này — sau khi nhà hàng xác nhận, đưa cho lễ tân quét lúc tới quán để check-in & cộng điểm thưởng.",
+                ),
             )
 
             await self._send(
