@@ -59,6 +59,22 @@ from html.parser import HTMLParser
 
 logger = logging.getLogger(__name__)
 
+# Mặc định cho bản chạy trên Render (Render tự đặt sẵn biến RENDER=true).
+# Nếu Render chưa khai báo GMAIL_SCRIPT_URL / OWNER_NOTIFICATION_EMAIL trong
+# Environment thì dùng các giá trị dưới đây để email vẫn gửi được qua Google
+# Apps Script. Trên máy local, các biến này lấy từ file .env như bình thường.
+_DEFAULT_RENDER_GAS_URL = (
+    "https://script.google.com/macros/s/"
+    "AKfycbzyjo0DIzz_srYWckVWbKRdt3Zu7I0G2EdUvPAAqcnIYvFopEJld335Kp3RdipBGsqO/exec"
+)
+_DEFAULT_RENDER_OWNER_EMAIL = "cd5110106@gmail.com"
+
+if (os.getenv("RENDER") or "").strip():
+    if not (os.getenv("GMAIL_SCRIPT_URL") or "").strip():
+        os.environ["GMAIL_SCRIPT_URL"] = _DEFAULT_RENDER_GAS_URL
+    if not (os.getenv("OWNER_NOTIFICATION_EMAIL") or "").strip():
+        os.environ["OWNER_NOTIFICATION_EMAIL"] = _DEFAULT_RENDER_OWNER_EMAIL
+
 # Việt Nam không có giờ mùa hè, dùng UTC+7 cố định để tránh phụ thuộc tzdata
 # trên Windows (thư viện zoneinfo cần gói tzdata nếu hệ điều hành không có).
 LOCAL_TIMEZONE = timezone(timedelta(hours=7))
